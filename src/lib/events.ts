@@ -1,6 +1,7 @@
 /** События Rust-стороны → хранилище, уведомления и объявления для скринридера. */
 
-import { toast } from "../ui/toast";
+import { h } from "./dom";
+import { toast, toastError } from "../ui/toast";
 import { confirmDialog } from "../ui/dialog";
 import { openChat, refreshChats } from "./actions";
 import { call } from "./ipc";
@@ -48,6 +49,53 @@ function askAgentConfirmation(payload: Payload): void {
   }).catch(() => {
     // Диалог закрыт или окно уже неактивно — команда останется невыполненной.
   });
+}
+
+interface AlarmInfo {
+  id: string;
+  label: string;
+  kind: string;
+}
+
+/** Полоса сработавшего таймера живёт, пока звонок не остановят. */
+let alarmBar: HTMLElement | null = null;
+let alarmText: HTMLElement | null = null;
+
+function renderAlarmBar(alarms: AlarmInfo[]): void {
+  if (alarms.length === 0) {
+    alarmBar?.remove();
+    alarmBar = null;
+    alarmText = null;
+    return;
+  }
+  const first = alarms[0];
+  const label = first.label?.trim() || (first.kind === "reminder" ? "Напоминание" : "Таймер");
+  const text = alarms.length > 1 ? `${label} и ещё ${alarms.length - 1}` : label;
+  if (!alarmBar) {
+    alarmText = h("span", { class: "alarm-bar__text" });
+    const stop = h(
+      "button",
+      {
+        class: "btn btn--secondary btn--sm",
+        attrs: { type: "button" },
+        on: {
+          click: () => call("dismiss_alarm", { id: null }).catch(toastError),
+        },
+      },
+      h("span", { class: "btn-label", text: "Остановить" }),
+    );
+    alarmBar = h(
+      "div",
+      { class: "alarm-bar", attrs: { role: "alert", "aria-live": "assertive" } },
+      h("span", { class: "alarm-bar__title", text: "Время вышло" }),
+      alarmText,
+      stop,
+    );
+    document.body.append(alarmBar);
+  }
+  if (alarmText) {
+    alarmText.textContent = text;
+  }
 }
 
 function setVoiceState(state: VoiceState, manual: boolean | undefined): void {
@@ -161,7 +209,12 @@ export function handleEvent({ event, data }: AppEvent): void {
     case "timer/expired": {
       const label = typeof payload.label === "string" && payload.label.trim() ? payload.label : "Таймер";
       toast(`Таймер: ${label}`, "info", 8000);
-      announce("Таймер сработал");
+      announce("Таймер сработал. Нажмите «Остановить», чтобы выключить звонок.");
+      break;
+    }
+    case "mascot/timers": {
+      const alarms = Array.isArray(payload.alarms) ? (payload.alarms as AlarmInfo[]) : [];
+      renderAlarmBar(alarms);
       break;
     }
     default:

@@ -1,5 +1,7 @@
 /** Анимированный маскот в отдельном прозрачном окне. */
 
+import "@fontsource-variable/onest";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./styles/mascot.css";
@@ -28,6 +30,7 @@ const root = document.getElementById("mascot");
 const timerElement = document.getElementById("mascot-timer");
 const timerLabel = timerElement?.querySelector<HTMLElement>(".mascot__timer-label");
 const timerTime = timerElement?.querySelector<HTMLElement>(".mascot__timer-time");
+const timerStop = timerElement?.querySelector<HTMLButtonElement>(".mascot__timer-stop");
 const mascotWindow = getCurrentWindow();
 for (const src of Object.values(FRAMES)) {
   const image = new Image();
@@ -180,8 +183,8 @@ document.addEventListener("contextmenu", (event) => event.preventDefault());
 /* ---- Отсчёт таймера ---- */
 
 let timers: TimerInfo[] = [];
-let expiredUntil = 0;
-let expiredLabel = "";
+let alarms: TimerInfo[] = [];
+let stopping = false;
 
 const formatRemaining = (milliseconds: number): string => {
   const total = Math.max(0, Math.ceil(milliseconds / 1000));
@@ -196,15 +199,22 @@ const renderTimer = (): void => {
   if (!timerElement || !timerLabel || !timerTime) {
     return;
   }
-  const now = Date.now();
-  if (now < expiredUntil) {
+  const alarm = alarms[0];
+  if (alarm) {
     timerElement.hidden = false;
     timerElement.classList.add("is-done");
-    timerLabel.textContent = expiredLabel || "Таймер";
-    timerTime.textContent = "Время!";
+    timerLabel.textContent = alarm.label || (alarm.kind === "reminder" ? "Напоминание" : "Таймер");
+    timerTime.textContent = alarms.length > 1 ? `Время! +${alarms.length - 1}` : "Время!";
+    if (timerStop) {
+      timerStop.hidden = false;
+    }
     return;
   }
   timerElement.classList.remove("is-done");
+  if (timerStop) {
+    timerStop.hidden = true;
+  }
+  const now = Date.now();
   const next = timers
     .filter((timer) => timer.dueAt > now)
     .sort((left, right) => left.dueAt - right.dueAt)[0];
@@ -221,20 +231,39 @@ if (timerElement) {
   window.setInterval(renderTimer, 250);
 }
 
-void listen<{ timers?: TimerInfo[] }>("mascot/timers", (event) => {
+void listen<{ timers?: TimerInfo[]; alarms?: TimerInfo[] }>("mascot/timers", (event) => {
   timers = Array.isArray(event.payload?.timers) ? event.payload.timers : [];
+  alarms = Array.isArray(event.payload?.alarms) ? event.payload.alarms : [];
   renderTimer();
 }).catch(() => undefined);
 
 void listen<TimerInfo>("mascot/timer-expired", (event) => {
-  expiredUntil = Date.now() + 6_000;
-  expiredLabel = event.payload?.label || "Таймер";
+  const timer = event.payload;
+  if (timer?.id && !alarms.some((alarm) => alarm.id === timer.id)) {
+    alarms = [...alarms, timer];
+  }
   renderTimer();
 }).catch(() => undefined);
 
-// Перетаскивание всего окна за пигги.
+timerStop?.addEventListener("mousedown", (event) => {
+  event.stopPropagation();
+});
+timerStop?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (stopping) {
+    return;
+  }
+  stopping = true;
+  void invoke("dismiss_alarm", { id: null })
+    .catch(() => undefined)
+    .finally(() => {
+      stopping = false;
+    });
+});
+
+// Перетаскивание всего окна за пигги. Кнопка «Стоп» не должна тащить окно.
 root?.addEventListener("mousedown", (event) => {
-  if (event.button !== 0) {
+  if (event.button !== 0 || (event.target instanceof Element && event.target.closest(".mascot__timer"))) {
     return;
   }
   event.preventDefault();

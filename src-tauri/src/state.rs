@@ -31,6 +31,9 @@ use crate::{
     wakeword::WakeManager,
 };
 
+/// Как часто повторять звонок сработавшего таймера, пока его не остановят.
+const ALARM_REPEAT_MS: i64 = 2_600;
+
 /// Канал из интерфейса: сюда уходят все события (ответ модели, голос, загрузка моделей).
 pub struct Notifier {
     channel: Mutex<Option<tauri::ipc::Channel<serde_json::Value>>>,
@@ -118,6 +121,10 @@ pub struct AppState {
     speaking: AtomicBool,
     /// Активные таймеры и напоминания.
     timers: Mutex<Vec<TimerEntry>>,
+    /// Сработавшие таймеры, которые звонят, пока их не остановят.
+    alarms: Mutex<Vec<TimerEntry>>,
+    /// Момент последнего звонка, миллисекунды Unix.
+    alarm_last_ms: Mutex<i64>,
 }
 
 fn is_local_base(base_url: &str) -> bool {
@@ -227,6 +234,8 @@ impl AppState {
             standalone: Mutex::new(None),
             speaking: AtomicBool::new(false),
             timers: Mutex::new(Vec::new()),
+            alarms: Mutex::new(Vec::new()),
+            alarm_last_ms: Mutex::new(0),
         };
         let state = Arc::new(state);
         state.voice.link(Arc::clone(&state));
@@ -681,13 +690,91 @@ impl AppState {
 
     fn emit_timers(&self) {
         let timers = unlock(&self.timers).clone();
-        self.notifier.emit("mascot/timers", json!({ "timers": timers }));
+        let alarms = unlock(&self.alarms).clone();
+        self.notifier.emit(
+            "mascot/timers",
+            json!({ "timers": timers, "alarms": alarms }),
+        );
+    }
+
+    /// Активные и звонящие таймеры: агенту нужны и те, и другие.
+    pub fn timers_snapshot(&self) -> (Vec<TimerEntry>, Vec<TimerEntry>) {
+        (unlock(&self.timers).clone(), unlock(&self.alarms).clone())
+    }
+
+    /// Отменяет таймеры по id или подписи. `all` снимает всё.
+    pub fn cancel_timers(
+        &self,
+        id: Option<&str>,
+        label: Option<&str>,
+        all: bool,
+    ) -> Vec<TimerEntry> {
+        let needle = label.map(|value| value.trim().to_lowercase());
+        let matches = |timer: &TimerEntry| {
+            all || id.is_some_and(|value| timer.id == value)
+                || needle
+                    .as_deref()
+                    .is_some_and(|needle| !needle.is_empty() && timer.label.to_lowercase().contains(needle))
+        };
+        let removed_timers = {
+            let mut timers = unlock(&self.timers);
+            let mut removed = Vec::new();
+            timers.retain(|timer| {
+                if matches(timer) {
+                    removed.push(timer.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            removed
+        };
+        let removed_alarms = {
+            let mut alarms = unlock(&self.alarms);
+            let mut removed = Vec::new();
+            alarms.retain(|timer| {
+                if matches(timer) {
+                    removed.push(timer.clone());
+                    false
+                } else {
+                    true
+                }
+            });
+            removed
+        };
+        if !removed_alarms.is_empty() {
+            self.playback.stop_alarms();
+            *unlock(&self.alarm_last_ms) = 0;
+        }
+        let mut removed = removed_timers;
+        if !removed.is_empty() || !removed_alarms.is_empty() {
+            removed.extend(removed_alarms);
+            self.emit_timers();
+        }
+        removed
+    }
+
+    /// Останавливает звонок. `id = None` — все сработавшие таймеры.
+    pub fn dismiss_alarms(&self, id: Option<&str>) -> usize {
+        let removed = {
+            let mut alarms = unlock(&self.alarms);
+            let before = alarms.len();
+            alarms.retain(|timer| id.is_some_and(|value| timer.id != value));
+            before - alarms.len()
+        };
+        if removed > 0 {
+            self.playback.stop_alarms();
+            *unlock(&self.alarm_last_ms) = 0;
+            self.emit_timers();
+        }
+        removed
     }
 
     fn tick_timers(&self) {
         let now = now_ms();
         let mut due = Vec::new();
         let has_timers;
+        let has_alarms;
         {
             let mut timers = unlock(&self.timers);
             let mut keep = Vec::with_capacity(timers.len());
@@ -700,18 +787,29 @@ impl AppState {
             }
             has_timers = !keep.is_empty();
             *timers = keep;
+            if !due.is_empty() {
+                let mut alarms = unlock(&self.alarms);
+                alarms.extend(due.iter().cloned());
+                alarms.sort_by_key(|timer| timer.due_at);
+            }
+            has_alarms = !unlock(&self.alarms).is_empty();
         }
-        if !due.is_empty() || has_timers {
+        if !due.is_empty() || has_timers || has_alarms {
             self.emit_timers();
-        }
-        if due.is_empty() {
-            return;
         }
         for timer in &due {
             self.notifier.emit("timer/expired", timer);
             self.notifier.emit("mascot/timer-expired", timer);
         }
-        self.playback.play_chime();
+        if has_alarms {
+            let last = *unlock(&self.alarm_last_ms);
+            if !due.is_empty() || now.saturating_sub(last) >= ALARM_REPEAT_MS {
+                *unlock(&self.alarm_last_ms) = now;
+                self.playback.play_chime();
+            }
+        } else {
+            *unlock(&self.alarm_last_ms) = 0;
+        }
     }
 
     fn start_timer_loop(self: &Arc<Self>) {

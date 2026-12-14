@@ -109,6 +109,8 @@ export interface Settings {
   theme: Theme;
   activeChatId: string | null;
   sidebarCollapsed: boolean;
+  /** Ширина развёрнутой панели чатов в пикселях. */
+  sidebarWidth: number;
   llm: LlmSettings;
   stt: SttSettings;
   tts: TtsSettings;

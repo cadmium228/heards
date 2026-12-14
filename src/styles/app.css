@@ -42,6 +42,7 @@
 /* ---- Боковая панель ---- */
 
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -51,6 +52,44 @@
   background: color-mix(in srgb, var(--bg-2) 85%, transparent);
   border-inline-end: 1px solid var(--hairline);
   overflow: hidden;
+}
+
+/* Ручка изменения ширины: узкая полоса у правого края, не мешает кликам. */
+.sidebar__resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 4;
+  inline-size: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar__resizer::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 3px;
+  inline-size: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-hover) ease;
+}
+
+.sidebar__resizer:hover::after,
+.sidebar__resizer:focus-visible::after,
+.sidebar[data-resizing="true"] .sidebar__resizer::after {
+  opacity: 0.6;
+}
+
+.sidebar__resizer:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.sidebar[data-collapsed="true"] .sidebar__resizer {
+  display: none;
 }
 
 .sidebar__head {
@@ -140,7 +179,7 @@
 
 .chat-row__more {
   position: absolute;
-  inset-inline-end: 0.2rem;
+  inset-inline-end: 0.55rem;
   opacity: 0;
   background: var(--bg-2);
 }
@@ -224,6 +263,40 @@
   color: var(--ink-2);
 }
 
+/* ---- Сработавший таймер ---- */
+
+.alarm-bar {
+  position: fixed;
+  inset-block-start: var(--space-3);
+  left: 50%;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-inline-size: calc(100vw - 2rem);
+  padding: 0.4rem 0.5rem 0.4rem 1rem;
+  border: 1px solid rgb(255 255 255 / .18);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: var(--shadow-float);
+  translate: -50% 0;
+}
+
+.alarm-bar__title {
+  color: var(--accent-text);
+  font-size: var(--text-caption);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.alarm-bar__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: var(--text-callout);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---- Всплывающее меню ---- */
 
 .menu {
@@ -286,10 +359,4 @@
   color: var(--ink-2);
 }
 
-/* ---- Узкие окна ---- */
-
-@media (max-width: 800px) {
-  .sidebar {
-    inline-size: 15rem;
-  }
-}
+/* Ширину панели задаёт пользователь; минимальная и максимальная — в sidebar.ts. */

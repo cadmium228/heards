@@ -28,6 +28,8 @@ struct Track {
     samples: Vec<f32>,
     played: usize,
     finished: bool,
+    /// Звонок таймера: его можно убрать, не трогая речь.
+    alarm: bool,
 }
 
 struct Shared {
@@ -203,13 +205,13 @@ impl Playback {
 
     /// Создаёт дорожку для аудио с частотой `source_rate`.
     pub fn new_track(&self, source_rate: u32) -> TrackHandle {
-        self.track(Some(source_rate), None)
+        self.track(Some(source_rate), None, false)
     }
 
     /// Занимает место фразы в очереди до прихода её аудио. Пустая незакрытая
     /// дорожка держит очередь, поэтому следующая фраза не зазвучит раньше.
     pub fn reserve_ordered(&self, sequence: u64) -> TrackHandle {
-        let mut handle = self.track(None, Some(sequence));
+        let mut handle = self.track(None, Some(sequence), false);
         let mut queue = self
             .shared
             .queue
@@ -224,6 +226,7 @@ impl Playback {
                     samples: Vec::new(),
                     played: 0,
                     finished: false,
+                    alarm: false,
                 },
             );
             handle.queued = true;
@@ -231,12 +234,13 @@ impl Playback {
         handle
     }
 
-    fn track(&self, source_rate: Option<u32>, sequence: Option<u64>) -> TrackHandle {
+    fn track(&self, source_rate: Option<u32>, sequence: Option<u64>, alarm: bool) -> TrackHandle {
         let id = self.shared.next_id.fetch_add(1, Ordering::Relaxed);
         TrackHandle {
             shared: Arc::clone(&self.shared),
             id,
             sequence,
+            alarm,
             generation: self.shared.generation.load(Ordering::Acquire),
             resampler: source_rate.map(|rate| Resampler::new(rate, self.sample_rate(), 1)),
             buffered: Vec::new(),
@@ -252,6 +256,15 @@ impl Playback {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clear();
         self.shared.generation.fetch_add(1, Ordering::Release);
+    }
+
+    /// Убирает только звонки таймера, не прерывая речь.
+    pub fn stop_alarms(&self) {
+        self.shared
+            .queue
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|track| !track.alarm);
     }
 
     /// Короткий трёхнотный сигнал таймера. Не трогает очередь речи:
@@ -278,7 +291,7 @@ impl Playback {
             }
             samples.push(value * 0.22);
         }
-        let mut track = self.new_track(rate);
+        let mut track = self.track(Some(rate), None, true);
         track.push(&samples);
         track.finish();
     }
@@ -289,13 +302,15 @@ impl Playback {
             .store(volume.clamp(0.0, 1.0).to_bits(), Ordering::Relaxed);
     }
 
+    /// Звучит ли речь или зарезервированные фразы. Бесконечный звонок таймера
+    /// сюда не входит: иначе конвейер озвучивания никогда не завершится.
     pub fn is_playing(&self) -> bool {
         self.shared
             .queue
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .iter()
-            .any(|track| track.played < track.samples.len() || !track.finished)
+            .any(|track| !track.alarm && (track.played < track.samples.len() || !track.finished))
     }
 }
 
@@ -304,6 +319,7 @@ pub struct TrackHandle {
     shared: Arc<Shared>,
     id: u64,
     sequence: Option<u64>,
+    alarm: bool,
     generation: u64,
     /// Появляется, когда известна частота источника: у зарезервированной
     /// дорожки аудио ещё нет.
@@ -338,6 +354,7 @@ impl TrackHandle {
                 samples,
                 played: 0,
                 finished,
+                alarm: self.alarm,
             };
             insert_track(&mut queue, track);
             self.queued = true;
@@ -432,6 +449,7 @@ mod tests {
             samples: Vec::new(),
             played: 0,
             finished: false,
+            alarm: false,
         }
     }
 

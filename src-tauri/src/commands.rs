@@ -992,6 +992,12 @@ pub(crate) fn agent_confirm(
     state.answer_confirmation(&id, approved)
 }
 
+/// Останавливает бесконечный звонок сработавшего таймера. `id` не задан — все.
+#[tauri::command]
+pub(crate) fn dismiss_alarm(state: State<'_, Arc<AppState>>, id: Option<String>) -> usize {
+    state.dismiss_alarms(id.as_deref())
+}
+
 #[tauri::command]
 pub(crate) fn open_folder(app: AppHandle, folder: String) -> CmdResult<()> {
     let path = match folder.as_str() {

@@ -19,8 +19,77 @@ interface Row {
   busy: boolean;
 }
 
+const MIN_WIDTH = 220;
+const MAX_WIDTH = 460;
+const DEFAULT_WIDTH = 304;
+
 export function createSidebar(): HTMLElement {
   const element = h("aside", { class: "sidebar", attrs: { "aria-label": "Чаты" } });
+  const resizer = h("div", {
+    class: "sidebar__resizer",
+    attrs: {
+      role: "separator",
+      "aria-orientation": "vertical",
+      "aria-label": "Ширина панели чатов",
+      "aria-valuemin": String(MIN_WIDTH),
+      "aria-valuemax": String(MAX_WIDTH),
+      tabindex: "0",
+      title: "Потяните, чтобы изменить ширину. Двойной щелчок — вернуть обычную.",
+    },
+  });
+  let width = DEFAULT_WIDTH;
+
+  const applyWidth = (value: number) => {
+    width = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value)));
+    document.documentElement.style.setProperty("--sidebar-w", `${width}px`);
+    resizer.setAttribute("aria-valuenow", String(width));
+  };
+  const commitWidth = (value: number) => {
+    settings.change((draft) => {
+      draft.sidebarWidth = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, value)));
+    });
+  };
+  applyWidth(settings.get().sidebarWidth || DEFAULT_WIDTH);
+
+  resizer.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = width;
+    element.dataset.resizing = "true";
+    const move = (next: PointerEvent) => applyWidth(startWidth + next.clientX - startX);
+    const up = () => {
+      document.removeEventListener("pointermove", move);
+      element.removeAttribute("data-resizing");
+      commitWidth(width);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up, { once: true });
+  });
+  resizer.addEventListener("dblclick", () => {
+    applyWidth(DEFAULT_WIDTH);
+    commitWidth(DEFAULT_WIDTH);
+  });
+  resizer.addEventListener("keydown", (event) => {
+    if (!(event instanceof KeyboardEvent)) {
+      return;
+    }
+    const steps: Record<string, number> = {
+      ArrowLeft: -16,
+      ArrowRight: 16,
+      Home: MIN_WIDTH - width,
+      End: MAX_WIDTH - width,
+    };
+    const step = steps[event.key];
+    if (step === undefined) {
+      return;
+    }
+    event.preventDefault();
+    applyWidth(width + step);
+    commitWidth(width);
+  });
   const toggle = h("button", {
     class: "icon-btn sidebar__toggle",
     attrs: { type: "button", "aria-label": "Свернуть панель", "aria-expanded": "true", "data-tip": "Свернуть панель" },
@@ -65,6 +134,7 @@ export function createSidebar(): HTMLElement {
     newChat,
     h("div", { class: "sidebar__scroll" }, list),
     h("div", { class: "sidebar__foot" }, settingsButton),
+    resizer,
   );
 
   const applyCollapsed = (value: boolean) => {
@@ -80,6 +150,10 @@ export function createSidebar(): HTMLElement {
   store.watch(
     (state) => state.settings?.sidebarCollapsed ?? false,
     (value) => applyCollapsed(value),
+  );
+  store.watch(
+    (state) => state.settings?.sidebarWidth ?? DEFAULT_WIDTH,
+    (value) => applyWidth(value || DEFAULT_WIDTH),
   );
 
   /* ---- Список чатов: строки переживают обновление, чтобы не терять фокус с клавиатуры ---- */

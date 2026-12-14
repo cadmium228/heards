@@ -46,15 +46,18 @@ body {
   translate: -50% 0;
   z-index: 3;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 4px 7px;
   max-inline-size: 94%;
-  padding: 6px 11px;
+  padding: 6px 9px;
   border: 1px solid rgb(255 255 255 / .2);
   border-radius: 999px;
   background: rgb(12 12 14 / .72);
   color: #fff;
-  font: 600 13px / 1.2 "Consolas", "Segoe UI", monospace;
+  font: 600 13px / 1.2 "Onest Variable", "Onest", "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
   box-shadow: 0 4px 14px rgb(0 0 0 / .35);
   backdrop-filter: blur(8px);
   pointer-events: none;
@@ -79,6 +82,25 @@ body {
 
 .mascot__timer-time {
   font-variant-numeric: tabular-nums;
+}
+
+.mascot__timer-stop {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / .2);
+  color: #fff;
+  font: 600 12px / 1.2 "Onest Variable", "Onest", "Segoe UI", sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.mascot__timer-stop:hover {
+  background: rgb(255 255 255 / .32);
+}
+
+.mascot__timer-stop[hidden] {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

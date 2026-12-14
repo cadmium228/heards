@@ -138,7 +138,7 @@ export function promptText(options: { title: string; label: string; value?: stri
       "div",
       { class: "field-group" },
       h("label", { class: "field-label", text: options.label, attrs: { for: inputId } }),
-      input,
+      h("div", { class: "field-shell" }, input),
     ),
     actions: [{ label: "Отмена", value: null }, { label: options.confirmLabel, variant: "primary", run: submit, close: false }],
   });

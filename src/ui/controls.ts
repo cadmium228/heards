@@ -69,7 +69,8 @@ export function textField(options: TextFieldOptions): Control<HTMLInputElement |
   input.addEventListener("input", () => options.onInput?.(input.value));
   input.addEventListener("change", () => options.onBlur?.(input.value));
 
-  const root = h("div", { class: "field-group" }, h("label", { class: "field-label", text: options.label, attrs: { for: id } }), input, hint);
+  const shell = h("div", { class: "field-shell" }, input);
+  const root = h("div", { class: "field-group" }, h("label", { class: "field-label", text: options.label, attrs: { for: id } }), shell, hint);
   return {
     root,
     input,
@@ -307,10 +308,15 @@ export function secretField(options: Omit<TextFieldOptions, "type"> & { onInput?
     redraw();
   });
   redraw();
-  control.input.before(toggle);
+  const shell = control.input.parentElement;
   const wrap = h("div", { class: "trailing-field" });
-  control.input.replaceWith(wrap);
-  wrap.append(control.input, toggle);
+  if (shell) {
+    shell.replaceWith(wrap);
+    wrap.append(shell, toggle);
+  } else {
+    control.input.replaceWith(wrap);
+    wrap.append(control.input, toggle);
+  }
   control.input.addEventListener("keydown", (event) => {
     if (!(event instanceof KeyboardEvent)) {
       return;

@@ -26,7 +26,30 @@ declare global {
   }
 }
 
-const SELECTOR = "button, .segmented, .switch-track, .combo__option, label.model-card__use";
+const SELECTOR = [
+  "button",
+  ".segmented",
+  ".switch-track",
+  ".combo__option",
+  "label.model-card__use",
+  ".field-shell",
+  ".combo__field",
+  ".select-field",
+  ".card",
+  ".model-card",
+  ".voice-item",
+  ".msg__bubble",
+  ".composer",
+  ".menu",
+  "dialog.dialog",
+  ".toast",
+  ".idea",
+  ".folder-list__item",
+  ".alarm-bar",
+  ".msg__tool",
+  ".chat-row",
+].join(", ");
+const SURFACE = ".card, .model-card, .voice-item, .msg__bubble, .composer, .menu, dialog.dialog, .toast, .idea, .folder-list__item, .alarm-bar, .msg__tool, .chat-row, .field-shell, .combo__field, .select-field";
 const instances = new Map<HTMLElement, GlassInstance>();
 let backdropFrame = 0;
 let started = false;
@@ -76,20 +99,37 @@ function paintBackdrop(canvas: HTMLCanvasElement): void {
 
 function optionsFor(element: HTMLElement): GlassOptions {
   const height = element.offsetHeight || 40;
-  const disabled = element.matches(":disabled");
+  const surface = element.matches(SURFACE);
+  const checkHost = element.matches(".switch-track, label.model-card__use, .segmented");
+  const disabled =
+    element.matches(":disabled") ||
+    (element.matches(".switch-track, .field-shell, .combo__field, .select-field") &&
+      element.querySelector(":disabled") !== null);
   const primary =
     !disabled && element.matches(".btn--primary, .icon-btn--accent, .send-btn");
   const danger = !disabled && element.matches(".btn--danger, .btn--danger-quiet, .menu__item--danger");
+  const active =
+    !disabled &&
+    (element.matches('[data-active="true"], [aria-current="page"], [aria-pressed="true"], [aria-selected="true"]') ||
+      (checkHost && element.querySelector("input:checked") !== null));
+  const hover = !disabled && element.matches(":hover");
   const dark = darkTheme();
+  const baseTint = surface
+    ? dark
+      ? "rgba(255, 255, 255, .065)"
+      : "rgba(255, 255, 255, .32)"
+    : dark
+      ? "rgba(255, 255, 255, .10)"
+      : "rgba(255, 255, 255, .34)";
   return {
     preset: primary || danger ? "iosTinted" : "ios",
     radius: "auto",
-    thickness: Math.round(Math.min(16, Math.max(4, height * 0.24))),
+    thickness: Math.round(Math.min(surface ? 10 : 16, Math.max(4, height * (surface ? 0.12 : 0.24)))),
     bevelCurve: 3,
-    refraction: -1.5,
-    dispersion: 0.28,
+    refraction: surface ? -1.2 : -1.5,
+    dispersion: surface ? 0.22 : 0.28,
     zoom: 1,
-    blur: 2.5,
+    blur: surface ? 3.2 : 2.5,
     edgeBlur: 1,
     blurFalloff: 1.4,
     tint: primary
@@ -98,23 +138,39 @@ function optionsFor(element: HTMLElement): GlassOptions {
         : "rgba(150, 52, 30, .78)"
       : danger
         ? "rgba(215, 0, 21, .48)"
-        : dark
-          ? "rgba(255, 255, 255, .10)"
-          : "rgba(255, 255, 255, .34)",
-    saturation: 1.15,
-    brightness: primary ? (dark ? 0.84 : 0.92) : dark ? 0.86 : 1.05,
+        : active
+          ? dark
+            ? "rgba(176, 71, 42, .34)"
+            : "rgba(176, 71, 42, .20)"
+          : baseTint,
+    saturation: active ? 1.25 : 1.15,
+    brightness: primary
+      ? dark
+        ? 0.84
+        : 0.92
+      : hover
+        ? dark
+          ? 0.96
+          : 1.08
+        : surface
+          ? dark
+            ? 0.9
+            : 1.03
+          : dark
+            ? 0.86
+            : 1.05,
     contrast: primary ? 1.08 : 1,
     adaptive: primary ? 0 : 0.35,
-    specular: primary || danger ? 1.2 : 0.9,
+    specular: primary || danger ? 1.2 : surface ? 0.55 : 0.9,
     shininess: 70,
     lightAngle: 125,
     bounce: 0.35,
-    fresnel: primary || danger ? 0.7 : 0.55,
-    rim: primary || danger ? 0.85 : 0.55,
+    fresnel: primary || danger ? 0.7 : surface ? 0.35 : 0.55,
+    rim: primary || danger ? 0.85 : surface ? 0.38 : 0.55,
     rimWidth: 1,
     rimFocus: 0.7,
-    innerShadow: 0.06,
-    opacity: 1,
+    innerShadow: surface ? 0.04 : 0.06,
+    opacity: disabled ? 0.55 : 1,
   };
 }
 
@@ -141,15 +197,25 @@ function add(element: Element): void {
     element.classList.add("lg-host");
     element.style.setProperty("background", "transparent", "important");
     instances.set(element, glass);
+    const update = () => {
+      const current = instances.get(element);
+      if (current) {
+        current.setOptions(optionsFor(element));
+      }
+    };
+    element.addEventListener("pointerenter", update);
+    element.addEventListener("pointerleave", update);
+    element.addEventListener("focusin", update);
+    element.addEventListener("focusout", update);
   } catch (error) {
     console.warn("Liquid Glass: не удалось наложить стекло", error);
   }
 }
 
 function decorate(root: ParentNode): void {
+  // Элемент может быть и стеклянным сам, и контейнером для вложенных кнопок.
   if (root instanceof Element && root.matches(SELECTOR)) {
     add(root);
-    return;
   }
   root.querySelectorAll?.(SELECTOR).forEach(add);
 }
@@ -226,6 +292,21 @@ export function installGlass(): void {
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
+
+  // Состояние (выбранный чат, нажатый переключатель, checked) меняет оттенок.
+  new MutationObserver((mutations) => {
+    for (const mutation of mutations) {
+      if (mutation.target instanceof HTMLElement && instances.has(mutation.target)) {
+        refreshOptions();
+        break;
+      }
+    }
+  }).observe(document.body, {
+    attributes: true,
+    subtree: true,
+    attributeFilter: ["aria-current", "aria-pressed", "aria-selected", "data-active", "disabled", "checked"],
+  });
+  document.addEventListener("change", () => refreshOptions(), true);
 
   const redraw = () => {
     window.cancelAnimationFrame(backdropFrame);

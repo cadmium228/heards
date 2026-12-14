@@ -488,6 +488,31 @@ select,
   transition: border-color var(--dur-hover) ease;
 }
 
+/* Стеклянная подложка поля: сам input остаётся прозрачным и кликабельным. */
+.field-shell {
+  position: relative;
+  border-radius: var(--radius-field);
+}
+
+.field-shell > .field,
+.combo__field > .field,
+.select-field > .field {
+  border-color: transparent;
+  background: transparent;
+}
+
+.field-shell:focus-within > .field,
+.combo__field:focus-within > .field,
+.select-field:focus-within > .field {
+  border-color: color-mix(in srgb, var(--focus) 48%, var(--hairline));
+}
+
+.field-shell > .field:disabled,
+.combo__field > .field:disabled,
+.select-field > .field:disabled {
+  background: transparent;
+}
+
 textarea.field {
   block-size: auto;
   min-block-size: 6.5rem;
@@ -640,8 +665,8 @@ html[data-input="keyboard"] .field:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-5);
-  padding-block: 0.9rem;
+  gap: var(--space-4);
+  padding-block: 0.45rem;
   cursor: pointer;
 }
 
@@ -776,7 +801,7 @@ html[data-input="keyboard"] .field:focus-visible {
 .card {
   background: color-mix(in srgb, var(--bg-2) 88%, transparent);
   border-radius: var(--radius-card);
-  padding: var(--space-5);
+  padding: var(--space-4);
 }
 
 .status-line {

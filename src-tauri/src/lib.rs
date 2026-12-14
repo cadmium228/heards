@@ -184,6 +184,7 @@ pub fn run() {
             commands::voice_stop,
             commands::voice_cancel,
             commands::agent_confirm,
+            commands::dismiss_alarm,
             commands::open_external,
             commands::open_path,
             commands::reveal_path,

@@ -360,6 +360,8 @@ pub struct Settings {
     pub theme: Theme,
     pub active_chat_id: Option<String>,
     pub sidebar_collapsed: bool,
+    /// Ширина развёрнутой панели чатов в логических пикселях.
+    pub sidebar_width: u32,
     pub llm: LlmSettings,
     pub stt: SttSettings,
     pub tts: TtsSettings,
@@ -397,6 +399,10 @@ impl Settings {
             }
         }
         self.chats.new_chat_after_seconds = self.chats.new_chat_after_seconds.clamp(0, 604_800);
+        if self.sidebar_width == 0 {
+            self.sidebar_width = 304;
+        }
+        self.sidebar_width = self.sidebar_width.clamp(220, 460);
         self.mascot.size = self.mascot.size.clamp(160, 640);
         self.search.rustxng_url = self
             .search
