@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+dist/
+src-tauri/target/
+
+# Tauri generates these during a build
+src-tauri/gen/
+
+# Local data and logs
+*.log
+*.pdb
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

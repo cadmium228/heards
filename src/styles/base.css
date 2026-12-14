@@ -1,0 +1,940 @@
+/* База: сброс, типографика, фокус и общие элементы управления. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-synthesis: none;
+  font-kerning: normal;
+  text-size-adjust: 100%;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
+}
+
+/* Свои скроллбары: тонкие, без системной рамки и стрелок. */
+::-webkit-scrollbar {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  min-block-size: 32px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Атрибут hidden сильнее любых display из стилей приложения. */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100svh;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+h1 {
+  font-size: var(--text-title);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: var(--text-headline);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+img,
+video {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+a {
+  color: var(--accent-text);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.noscript {
+  margin: 2rem;
+}
+
+/* Значки Lucide: обводка чуть тоньше стандартной, цвет — от текста */
+.icon {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+  stroke-width: 1.75;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+.icon--spin {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* Кнопки */
+button,
+[role="button"],
+summary,
+select,
+[role="tab"],
+[role="radio"] {
+  cursor: pointer;
+}
+
+:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: 44px;
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  font: 500 var(--text-callout) / 1.1 var(--font-sans);
+  text-align: center;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease,
+    transform var(--dur-press) var(--ease-out);
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn--secondary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.btn--quiet {
+  color: var(--accent-text);
+  padding-inline: 0.75rem;
+}
+
+.btn--danger {
+  background: var(--danger-solid);
+  color: var(--on-danger);
+}
+
+.btn--danger-quiet {
+  color: var(--danger);
+  padding-inline: 0.75rem;
+}
+
+.btn--sm {
+  min-block-size: 36px;
+  padding-inline: 1rem;
+}
+
+.btn .icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn--primary:active:not(:disabled) {
+    background: var(--accent-pressed);
+  }
+
+  .btn--secondary:hover:not(:disabled) {
+    background: var(--fill-2);
+  }
+
+  .btn--quiet:hover:not(:disabled),
+  .btn--danger-quiet:hover:not(:disabled) {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+}
+
+.btn:disabled {
+  background: var(--fill);
+  color: var(--ink-3);
+  transform: none;
+}
+
+.btn[aria-busy="true"] {
+  color: var(--ink-2);
+}
+
+.btn[aria-busy="true"] .btn-label {
+  opacity: 1;
+}
+
+/* Круглая кнопка со значком: видимая зона 36 px, зона нажатия — не меньше 44 */
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.icon-btn::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.icon-btn:active:not(:disabled) {
+  background: var(--fill-2);
+}
+
+.icon-btn:disabled {
+  color: var(--ink-3);
+}
+
+.icon-btn[aria-pressed="true"],
+.icon-btn[aria-current="page"] {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.icon-btn .icon {
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+.icon-btn--accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.icon-btn--accent:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.icon-btn--accent:active:not(:disabled) {
+  background: var(--accent-pressed);
+}
+
+.icon-btn--accent:disabled {
+  background: var(--fill);
+  color: var(--ink-3);
+}
+
+/* Подсказка для кнопок без текста */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  inset-block-start: calc(100% + 0.4rem);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: var(--z-popover);
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-ink);
+  font-size: var(--text-fine);
+  font-weight: 400;
+  line-height: 1.33;
+  letter-spacing: 0.01em;
+  inline-size: max-content;
+  max-inline-size: min(16rem, calc(100vw - 1.5rem));
+  white-space: normal;
+  text-align: start;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-hover) ease 0.5s;
+}
+
+/* У правого края окна подсказка раскрывается влево, а не обрезается. */
+.chat-header [data-tip]::after {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  translate: 0 0;
+  text-align: end;
+}
+
+[data-tip]:hover::after {
+  opacity: 1;
+  transition-delay: 0.5s;
+}
+
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  transition-delay: 0s;
+}
+
+/* Поле с подсказками: стрелка открывает весь список. */
+.combo__field {
+  position: relative;
+}
+
+.combo__input {
+  padding-inline-end: 2.75rem;
+}
+
+.combo__toggle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.25rem;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  translate: 0 -50%;
+}
+
+.combo__toggle:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.combo__toggle .icon {
+  inline-size: 18px;
+  block-size: 18px;
+  transition: rotate var(--dur-hover) var(--ease-out);
+}
+
+.combo__input[aria-expanded="true"] + .combo__toggle .icon {
+  rotate: 180deg;
+}
+
+.combo__list {
+  position: absolute;
+  inset-block-start: calc(100% + 0.3rem);
+  inset-inline: 0;
+  z-index: var(--z-popover);
+  max-block-size: 16rem;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  list-style: none;
+}
+
+.combo__option {
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-callout);
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.combo__option:hover,
+.combo__option[aria-selected="true"] {
+  background: var(--fill);
+}
+
+/* Поля */
+.field {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 var(--text-body) / 1.4 var(--font-sans);
+  transition: border-color var(--dur-hover) ease;
+}
+
+textarea.field {
+  block-size: auto;
+  min-block-size: 6.5rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field::placeholder {
+  color: var(--ink-2);
+  opacity: 1;
+}
+
+/* Указатель: без внешнего кольца, но с явным состоянием поля. Клавиатура: кольцо. */
+.field:focus {
+  outline-width: 0;
+  border-color: color-mix(in srgb, var(--focus) 48%, var(--hairline));
+}
+
+html[data-input="keyboard"] .field:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.field[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field:disabled {
+  background: var(--fill);
+  color: var(--ink-3);
+}
+
+.field-label {
+  display: block;
+  margin-block-end: var(--space-2);
+  font-size: var(--text-callout);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.field-hint {
+  display: block;
+  min-block-size: 1.4em;
+  margin-block-start: var(--space-2);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.field-hint--error {
+  color: var(--danger);
+}
+
+.field-hint--ok {
+  color: var(--success);
+}
+
+.field-group {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* Выбор: нативный select, стрелка — в обёртке, не ближе 16 px к краю */
+.select-field {
+  position: relative;
+}
+
+.select-field select {
+  appearance: none;
+  padding-inline-end: 3rem;
+  text-overflow: ellipsis;
+}
+
+.select-field__chevron {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 1rem;
+  inline-size: 1rem;
+  block-size: 1rem;
+  translate: 0 -50%;
+  pointer-events: none;
+  color: var(--ink-2);
+}
+
+/* Поле со значком внутри (поиск, пароль) */
+.trailing-field {
+  position: relative;
+}
+
+.trailing-field .field {
+  padding-inline-end: 3.25rem;
+}
+
+.trailing-field .icon-btn {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.25rem;
+  translate: 0 -50%;
+}
+
+/* Сегментированный переключатель на нативных радиокнопках */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+}
+
+.segmented label {
+  position: relative;
+  display: block;
+}
+
+.segmented input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+
+.segmented span {
+  display: block;
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font: 500 var(--text-callout) / 1.2 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.segmented input:checked + span {
+  background: light-dark(var(--surface), var(--fill-2));
+}
+
+.segmented input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Выключатель на нативном чекбоксе */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding-block: var(--space-3);
+  cursor: pointer;
+}
+
+.switch-row__text {
+  min-inline-size: 0;
+}
+
+.switch-row__title {
+  display: block;
+  font-size: var(--text-callout);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.switch-row__note {
+  display: block;
+  margin-block-start: 2px;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 28px;
+  margin: 0;
+  appearance: none;
+  background: var(--fill-2);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+  transition: translate var(--dur-ui) var(--ease-out);
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  translate: 16px 0;
+}
+
+.switch:disabled {
+  opacity: 0.5;
+}
+
+/* Ползунок */
+.range-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.range {
+  inline-size: 100%;
+  block-size: 44px;
+  margin: 0;
+  background: none;
+}
+
+.range-value {
+  min-inline-size: 4ch;
+  font-size: var(--text-callout);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Прогресс */
+.progress {
+  position: relative;
+  block-size: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+}
+
+.progress__bar {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--value, 0));
+  transition: transform 200ms linear;
+}
+
+.progress--indeterminate .progress__bar {
+  inline-size: 40%;
+  animation: progress-slide 1.2s var(--ease-soft) infinite;
+}
+
+@keyframes progress-slide {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 250% 0;
+  }
+}
+
+/* Карточка: разделяется тоном, без тени и рамки */
+.card {
+  background: var(--bg-2);
+  border-radius: var(--radius-card);
+  padding: var(--space-5);
+}
+
+.status-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-callout);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.status-line .icon {
+  margin-block-start: 1px;
+}
+
+.status-line--ok {
+  color: var(--success);
+}
+
+.status-line--error {
+  color: var(--danger);
+}
+
+.status-line--info {
+  color: var(--ink-2);
+}
+
+.note {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-field);
+  background: var(--fill);
+  font-size: var(--text-callout);
+  line-height: 1.45;
+}
+
+kbd {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 0.9em;
+}
+
+/* Диалог: плотная панель на затемнении */
+dialog.dialog {
+  inline-size: min(34rem, calc(100vw - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: var(--space-6);
+  border: 0;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-modal);
+  overscroll-behavior: contain;
+}
+
+dialog.dialog--wide {
+  inline-size: min(64rem, calc(100vw - 2rem));
+}
+
+dialog.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.dialog > * {
+  flex: none;
+}
+
+/* Список голосов забирает оставшуюся высоту и прокручивается внутри диалога. */
+dialog.dialog > .voice-library {
+  flex: 1 1 auto;
+  min-block-size: 0;
+}
+
+dialog.dialog::backdrop {
+  background: var(--scrim);
+}
+
+.dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-block-end: var(--space-5);
+}
+
+.dialog__lead {
+  margin-block-start: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-callout);
+  line-height: 1.45;
+}
+
+.dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-block-start: var(--space-6);
+}
+
+/* Уведомления */
+.toast-region {
+  position: fixed;
+  inset-block-end: var(--space-5);
+  inset-inline: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  inline-size: min(34rem, calc(100vw - 2rem));
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-ink);
+  box-shadow: var(--shadow-float);
+  font-size: var(--text-callout);
+  line-height: 1.45;
+  pointer-events: auto;
+}
+
+.toast .icon {
+  margin-block-start: 1px;
+}
+
+.toast__text {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast .icon-btn {
+  color: inherit;
+}
+
+.toast .icon-btn:hover {
+  background: rgb(255 255 255 / .12);
+  color: inherit;
+}
+
+/* Скелетон */
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--fill-2);
+  animation: skeleton 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* Ссылки в тексте */
+.prose a,
+.text-link {
+  color: var(--accent-text);
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.07em;
+  text-underline-offset: 0.18em;
+}
+
+/* Раскрытие */
+details.disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

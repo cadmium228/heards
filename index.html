@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>heards</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="/app-icon.png" />
+    <meta name="theme-color" content="#ffffff" />
+    <!-- Тема применяется до первой отрисовки, чтобы не мигать. -->
+    <script src="/theme-boot.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app-root"></div>
+    <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+    <noscript>
+      <p class="noscript">Для работы heards нужен JavaScript: окно приложения работает на WebView2.</p>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

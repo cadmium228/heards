@@ -1,0 +1,117 @@
+/* Голосовой режим: кнопка микрофона с уровнем и строка распознавания/озвучивания. */
+
+.mic-orb {
+  --level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-hover) ease,
+    color var(--dur-hover) ease;
+}
+
+.mic-orb:hover {
+  background: var(--fill-2);
+  color: var(--ink);
+}
+
+.mic-orb .icon {
+  inline-size: 22px;
+  block-size: 22px;
+}
+
+/* Кольцо громкости: растёт и гаснет по уровню сигнала. */
+.mic-orb::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: calc(var(--level) * 0.9);
+  scale: calc(1 + var(--level) * 0.35);
+  pointer-events: none;
+}
+
+.mic-orb[data-state="listening"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.mic-orb[data-state="listening"]:hover {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.mic-orb[data-state="thinking"],
+.mic-orb[data-state="speaking"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.mic-orb[data-state="thinking"] .icon {
+  animation: mic-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mic-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Строка над полем ввода: что слышно сейчас и что звучит. */
+.voice-hud {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+}
+
+.voice-hud[hidden] {
+  display: none;
+}
+
+.voice-hud__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--accent-text);
+}
+
+.voice-hud__text {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--ink);
+  font-size: var(--text-callout);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.voice-hud__action {
+  flex: none;
+}
+
+.karaoke__word {
+  transition: color 120ms ease;
+}
+
+.karaoke__word[data-state="done"] {
+  color: var(--ink);
+}
+
+.karaoke__word[data-state="now"] {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+.karaoke__word[data-state="todo"] {
+  color: var(--ink-2);
+}

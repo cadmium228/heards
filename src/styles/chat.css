@@ -1,0 +1,634 @@
+/* Чат: шапка, лента сообщений, разметка ответов, приветствие и поле ввода. */
+
+.chat-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-block-size: var(--header-h);
+  padding-inline: var(--gutter);
+  border-block-end: 1px solid var(--hairline);
+}
+
+.chat-header__heading {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding-block: 0.4rem;
+}
+
+.chat-header__name {
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 1rem / 1.3 var(--font-sans);
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-header__name:not(:disabled):hover {
+  color: var(--accent-text);
+}
+
+.chat-header__name:disabled {
+  cursor: default;
+}
+
+.chat-header__caption {
+  color: var(--ink-2);
+  font-size: var(--text-fine);
+}
+
+.chat-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.agent-toggle[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-soft, transparent);
+}
+
+.chat-scroll {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.chat-scroll.is-empty .chat-column {
+  min-block-size: 100%;
+}
+
+.chat-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding: var(--space-6) var(--gutter) var(--space-5);
+}
+
+/* ---- Сообщения ---- */
+
+.msg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-inline-size: 100%;
+}
+
+.msg--user {
+  align-items: flex-end;
+}
+
+.msg__bubble {
+  max-inline-size: 80%;
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius-card);
+  border-end-end-radius: 8px;
+  background: var(--fill);
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg--assistant {
+  gap: var(--space-3);
+}
+
+.msg__body {
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+/* Каретка, пока модель пишет. */
+.msg__body.is-streaming::after {
+  content: "";
+  display: inline-block;
+  inline-size: 0.45rem;
+  block-size: 1.05em;
+  margin-inline-start: 0.2rem;
+  border-radius: 2px;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  animation: caret 1s steps(2, start) infinite;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.msg__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: 36px;
+}
+
+.msg__foot--user {
+  justify-content: flex-end;
+  opacity: 0;
+}
+
+.msg--user:hover .msg__foot--user,
+.msg--user:focus-within .msg__foot--user {
+  opacity: 1;
+}
+
+.msg__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.msg__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--ink-2);
+  font-size: var(--text-fine);
+}
+
+.msg__meta-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-inline-size: 0;
+}
+
+.msg__meta .icon {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.msg__reasoning > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+}
+
+.msg__reasoning .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.msg__reasoning-body {
+  padding-block: 0.35rem 0.5rem;
+  color: var(--ink-2);
+  font-size: var(--text-callout);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg__tools > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.msg__tools .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.msg__tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.msg__tool {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, transparent);
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+}
+
+.msg__tool[data-state="running"] {
+  border-color: var(--accent, currentColor);
+}
+
+.msg__tool .icon {
+  flex: none;
+  inline-size: 15px;
+  block-size: 15px;
+  margin-block-start: 1px;
+}
+
+.msg__tool[data-state="ok"] .icon {
+  color: var(--ok, #3a9d5d);
+}
+
+.msg__tool[data-state="error"] .icon,
+.msg__tool[data-state="blocked"] .icon {
+  color: var(--danger, #c44);
+}
+
+.msg__tool-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.msg__tool-title {
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.msg__tool-summary {
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.msg__tool-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  inline-size: fit-content;
+  margin-block-start: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--text-fine);
+  cursor: pointer;
+}
+
+.msg__tool-file:hover {
+  border-color: var(--accent, currentColor);
+  background: var(--accent-soft, transparent);
+}
+
+.msg__tool-file .icon {
+  inline-size: 13px;
+  block-size: 13px;
+}
+
+.msg .status-line {
+  margin-block-start: var(--space-2);
+}
+
+.msg .status-line__text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* ---- Разметка ответа ---- */
+
+.prose {
+  overflow-wrap: break-word;
+}
+
+.prose > * {
+  margin-block: 0;
+}
+
+.prose > * + * {
+  margin-block-start: 0.8em;
+}
+
+.prose p,
+.prose li {
+  line-height: 1.6;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin-block-start: 1.2em;
+}
+
+.prose h1 {
+  font-size: 1.4rem;
+}
+
+.prose h2 {
+  font-size: 1.2rem;
+}
+
+.prose h3 {
+  font-size: 1.05rem;
+}
+
+.prose ul,
+.prose ol {
+  padding-inline-start: 1.5rem;
+}
+
+.prose li + li {
+  margin-block-start: 0.25em;
+}
+
+.prose li > ul,
+.prose li > ol {
+  margin-block-start: 0.25em;
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-xs);
+  background: var(--fill);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+
+.code {
+  margin-block: 0.8em;
+  overflow: hidden;
+  border-radius: var(--radius-field);
+  background: var(--fill);
+}
+
+.code__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.25rem 0.4rem 0.25rem 1rem;
+  color: var(--ink-2);
+  font-size: var(--text-fine);
+}
+
+.code__pre {
+  margin: 0;
+  padding: 0.35rem 1rem 0.9rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.prose table {
+  border-collapse: collapse;
+  font-size: var(--text-callout);
+}
+
+.prose th,
+.prose td {
+  padding: 0.4rem 0.6rem;
+  border-block-end: 1px solid var(--hairline);
+  text-align: start;
+  vertical-align: top;
+}
+
+.prose blockquote {
+  margin-inline: 0;
+  padding-inline-start: 0.8rem;
+  border-inline-start: 3px solid var(--fill-2);
+  color: var(--ink-2);
+}
+
+.prose img {
+  border-radius: var(--radius-field);
+}
+
+.prose hr {
+  border: 0;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.prose input[type="checkbox"] {
+  margin-inline-end: 0.4rem;
+}
+
+/* ---- Приветствие ---- */
+
+.welcome {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  max-inline-size: 44rem;
+  margin-inline: auto;
+  padding-block: var(--space-6);
+  text-align: center;
+}
+
+.welcome__title {
+  font-size: var(--text-title);
+}
+
+.welcome__lead {
+  max-inline-size: 34rem;
+  color: var(--ink-2);
+}
+
+.welcome__ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  inline-size: 100%;
+  max-inline-size: 34rem;
+  margin-block-start: var(--space-4);
+}
+
+.idea {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.85rem 1.1rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--fill);
+  color: var(--ink);
+  font: 400 var(--text-callout) / 1.45 var(--font-sans);
+  text-align: start;
+  transition: background-color var(--dur-hover) ease;
+}
+
+.idea:hover {
+  background: var(--fill-2);
+}
+
+.idea__arrow {
+  color: var(--ink-2);
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent-text);
+  font: 500 var(--text-callout) / 1.4 var(--font-sans);
+}
+
+.setup__link:hover {
+  background: var(--accent-soft);
+}
+
+.setup__link .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* ---- Поле ввода ---- */
+
+.chat-bottom {
+  padding: 0 var(--gutter) var(--space-4);
+}
+
+.composer-wrap {
+  max-inline-size: 48rem;
+  margin-inline: auto;
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: 0 2px 12px light-dark(rgb(0 0 0 / .04), rgb(0 0 0 / .25));
+}
+
+.composer__input {
+  max-block-size: 200px;
+  padding: 0.25rem 0;
+  border: 0;
+  /* Кольцо фокуса прячем только для мыши: клавиатура получает его ниже. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  background: none;
+  color: var(--ink);
+  font: 400 var(--text-body) / 1.5 var(--font-sans);
+  resize: none;
+}
+
+/* Фокус виден по границе карточки только при работе с клавиатуры. */
+html[data-input="keyboard"] .composer:focus-within {
+  border-color: color-mix(in srgb, var(--focus) 45%, var(--hairline));
+}
+
+html[data-input="keyboard"] .composer__input:focus-visible {
+  outline-color: var(--focus);
+}
+
+.composer__input::placeholder {
+  color: var(--ink-2);
+}
+
+.composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.composer__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.send-btn {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  transition: background-color var(--dur-hover) ease;
+}
+
+.send-btn:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.send-btn:active:not(:disabled) {
+  background: var(--accent-pressed);
+}
+
+.send-btn:disabled {
+  background: var(--fill-2);
+  color: var(--ink-3);
+}
+
+.composer__hint {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  min-block-size: 1.4em;
+  margin-block-start: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-fine);
+  text-align: center;
+}
+
+.composer__wake {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--accent-text);
+}
+
+.composer__wake .icon {
+  inline-size: 16px;
+  block-size: 16px;
+}

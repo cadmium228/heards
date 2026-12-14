@@ -1,0 +1,84 @@
+/* tokens.css · apple-modern-ui, адаптировано под настольное приложение.
+   Акцент — терракота из Fish.audio Wrapper; остальное — нейтральные поверхности. */
+:root {
+  color-scheme: light dark;
+
+  /* Color */
+  --bg:             light-dark(#ffffff, #000000);   /* область чата */
+  --bg-2:           light-dark(#f5f5f7, #161617);   /* боковая панель, карточки на белом */
+  --surface:        light-dark(#ffffff, #1d1d1f);   /* поля, диалоги, меню */
+  --surface-2:      light-dark(#fafafc, #272729);   /* наведение, вложенная поверхность */
+  --ink:            light-dark(#1d1d1f, #f5f5f7);
+  --ink-2:          light-dark(#6e6e73, #a1a1a6);
+  --ink-3:          light-dark(#86868b, #86868b);
+  --hairline:       light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .10));
+  --fill:           light-dark(rgb(0 0 0 / .04), rgb(255 255 255 / .08));
+  --fill-2:         light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .14));
+  --accent:         #b0472a;
+  --accent-hover:   #9c3e24;
+  --accent-pressed: #87351f;
+  --accent-text:    light-dark(#9c3e24, #f0a184);
+  --accent-soft:    light-dark(rgb(176 71 42 / .12), rgb(240 161 132 / .20));
+  --on-accent:      #ffffff;
+  --focus:          light-dark(#b0472a, #f0a184);
+  --danger:         light-dark(#d70015, #ff6961);
+  /* Заливка опасной кнопки: в тёмной теме тёмный текст на светлом красном. */
+  --danger-solid:   light-dark(#d70015, #ff6961);
+  --on-danger:      light-dark(#ffffff, #1d1d1f);
+  --success:        light-dark(#207a39, #30d158);
+  --warning:        light-dark(#c93400, #ff9f0a);
+  --tooltip-bg:     light-dark(#1d1d1f, #f5f5f7);
+  --tooltip-ink:    light-dark(#f5f5f7, #1d1d1f);
+  --scrim:          light-dark(rgb(0 0 0 / .42), rgb(0 0 0 / .62));
+
+  /* Fonts */
+  --font-sans: "Onest Variable", "Onest", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type scale: в приложении хватает четырёх размеров */
+  --text-title:    clamp(1.5rem, 1.35rem + 0.6vw, 2rem);
+  --text-headline: clamp(1.25rem, 1.15rem + 0.4vw, 1.5rem);
+  --text-body:     1.0625rem;
+  --text-callout:  0.9375rem;
+  --text-caption:  0.8125rem;
+  --text-fine:     0.75rem;
+
+  /* Spacing */
+  --space-1: .25rem;  --space-2: .5rem;  --space-3: .75rem; --space-4: 1rem;
+  --space-5: 1.5rem;  --space-6: 2rem;   --space-7: 3rem;   --space-8: 4rem;
+
+  /* Layout */
+  --sidebar-w: 19rem;
+  --rail-w: 4rem;
+  --header-h: 3.5rem;
+  --measure: 68ch;
+  --gutter: clamp(1rem, 2.5vw, 2rem);
+
+  /* Radii */
+  --radius-xs: 6px;  --radius-sm: 10px;  --radius-field: 12px;  --radius-md: 16px;
+  --radius-card: 22px;  --radius-panel: 28px;  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-float:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / .08)),
+    0 1px 1px light-dark(rgb(0 0 0 / .04), transparent),
+    0 4px 12px light-dark(rgb(0 0 0 / .06), rgb(0 0 0 / .3)),
+    0 16px 40px light-dark(rgb(0 0 0 / .10), rgb(0 0 0 / .5));
+  --shadow-modal:
+    0 0 0 1px light-dark(transparent, rgb(255 255 255 / .08)),
+    0 2px 4px rgb(0 0 0 / .04),
+    0 12px 32px light-dark(rgb(0 0 0 / .12), rgb(0 0 0 / .4)),
+    0 40px 80px light-dark(rgb(0 0 0 / .16), rgb(0 0 0 / .6));
+
+  /* Motion */
+  --ease-out:      cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-soft:     cubic-bezier(0.33, 1, 0.68, 1);
+  --dur-press: 120ms;  --dur-hover: 180ms;  --dur-ui: 240ms;  --dur-overlay: 320ms;
+
+  /* Layers */
+  --z-sticky: 20;  --z-header: 40;  --z-popover: 60;  --z-overlay: 100;  --z-toast: 1000;
+}
+
+/* Ручной выбор темы поверх системной */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"]  { color-scheme: dark; }

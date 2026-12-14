@@ -1,0 +1,45 @@
+html,
+body {
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.mascot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  cursor: grab;
+  user-select: none;
+}
+
+.mascot:active {
+  cursor: grabbing;
+}
+
+.mascot__layer {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  image-rendering: pixelated;
+  transition: opacity 180ms ease-in-out;
+}
+
+.mascot__layer.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot__layer {
+    transition: none;
+  }
+}

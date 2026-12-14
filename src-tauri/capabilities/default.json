@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Основное окно и прозрачный маскот: только команды самого приложения и события, без плагинов и shell.",
+  "windows": ["main", "mascot"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-show"
+  ]
+}
