@@ -97,6 +97,21 @@ pub fn run() {
             let state =
                 state::AppState::new(app.handle().clone()).map_err(std::io::Error::other)?;
             app.manage(Arc::clone(&state));
+            // Главное окно создаётся только после регистрации состояния. Иначе
+            // вебвью успевает вызвать get_state раньше .manage() и показывает
+            // «state not managed» вместо интерфейса.
+            let main = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .cloned()
+                .ok_or_else(|| std::io::Error::other("в конфигурации нет главного окна"))?;
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &main)
+                .map_err(std::io::Error::other)?
+                .build()
+                .map_err(std::io::Error::other)?;
             let configured = state.settings().voice.push_to_talk.clone();
             if let Err(error) = bind_push_to_talk(app.handle(), &configured) {
                 log::warn!("горячая клавиша «{configured}»: {error}");
