@@ -27,6 +27,8 @@ export interface LlmSettings {
   topP: number | null;
   maxTokens: number | null;
   contextMessages: number;
+  /** Верхняя граница символов истории в одном запросе. */
+  contextChars: number;
   reasoningEffort: string | null;
   stream: boolean;
   autoTitles: boolean;
@@ -92,6 +94,8 @@ export interface SearchSettings {
 export interface MascotSettings {
   /** Анимированный ассистент на рабочем столе. */
   enabled: boolean;
+  /** Сторона окна маскота в пикселях. */
+  size: number;
 }
 
 export interface StartupSettings {
@@ -193,14 +197,8 @@ export interface DeviceInfo {
   default: boolean;
 }
 
-export interface WrapperSummary {
-  settings: boolean;
-  key: boolean;
-}
-
 export interface Snapshot {
   settings: Settings;
-  firstRun: boolean;
   secrets: Record<string, SecretStatus>;
   chats: ChatSummary[];
   sttModels: ModelStatus[];
@@ -208,7 +206,6 @@ export interface Snapshot {
   devices: { inputs: DeviceInfo[]; outputs: DeviceInfo[] };
   outputAvailable: boolean;
   sttDefaultThreads: number;
-  wrapper: WrapperSummary;
 }
 
 export interface VoiceSample {

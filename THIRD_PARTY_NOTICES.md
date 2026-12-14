@@ -24,7 +24,7 @@
 | DuckDuckGo (веб-поиск агента) | [политика DuckDuckGo](https://duckduckgo.com/privacy) | поисковые запросы при вызове `web_search` |
 | RustXNG (встроенный локальный поиск) | **AGPL-3.0-or-later**, исходный код: [sahenjp/RustXNG](https://github.com/sahenjp/RustXNG); бинарник и тексты лицензий лежат в `src-tauri/resources` | поисковые запросы уходят движкам, которые выбирает RustXNG; страницы скачиваются локально |
 
-Логика клиента и набор настроек синтеза повторяют проект [fish-audio-wrapper](https://github.com/cadmium228/fish-audio-wrapper) (собственный проект автора приложения).
+heards использует публичное API Fish Audio напрямую. Настройки синтеза и клиент не связаны с другими приложениями автора и не читают их данные.
 
 ## Rust
 
@@ -58,6 +58,7 @@
 | Lucide (значки) | ISC | [lucide.dev](https://lucide.dev), пакет `lucide-static` |
 | markdown-it | MIT | [markdown-it.github.io](https://markdown-it.github.io) |
 | DOMPurify | MPL-2.0 OR Apache-2.0 | [cure53/DOMPurify](https://github.com/cure53/DOMPurify) |
+| RefractGL (Liquid Glass для кнопок) | MIT | [cadmium228/RefractGL](https://github.com/cadmium228/RefractGL), файл `public/refractgl.js`, лицензия рядом — `public/RefractGL-LICENSE` |
 | `@tauri-apps/api` | Apache-2.0 OR MIT | [tauri.app](https://tauri.app) |
 
 Лицензии шрифтов и Lucide допускают использование и встраивание в приложение; файлы лицензий доступны в пакетах соответствующих шрифтов и наборов значков.

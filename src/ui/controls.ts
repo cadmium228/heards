@@ -392,6 +392,7 @@ export function toggleRow(options: { title: string; note?: string; checked: bool
   }
   const hint = hintLine("");
   hint.id = `${id}-hint`;
+  const track = h("span", { class: "switch-track" }, input);
   const root = h(
     "label",
     { class: "switch-row", attrs: { for: id, "aria-describedby": hint.id } },
@@ -402,7 +403,7 @@ export function toggleRow(options: { title: string; note?: string; checked: bool
       options.note ? h("span", { class: "switch-row__note", text: options.note }) : null,
       hint,
     ),
-    input,
+    track,
   );
   return {
     root,

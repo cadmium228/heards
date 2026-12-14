@@ -25,7 +25,9 @@
 - **Local hearing.** GigaAM runs on ONNX Runtime on this PC. Microphone audio is cleaned with RNNoise and automatic gain, and 48 kHz input is resampled to 16 kHz only for recognition and wake word.
 - **Your model, your rules.** OpenAI-compatible servers, Anthropic and Gemini, several providers side by side, custom headers, TLS verification, streaming, reasoning output, system prompt, temperature, top-p, token limits and context size.
 - **An agent with hands.** The model can search the web, read pages, open applications and links, create and read files, show files in Explorer, open YouTube Music and run terminal commands. Destructive actions have a separate gate.
-- **A desktop mascot.** A 96×96 pixel pig in a transparent always-on-top window. It blinks while idle, sticks its tongue out while listening and moves its mouth while speaking. Drag it anywhere.
+- **Token discipline.** Chat history is capped by both message count and characters (12 messages and 12,000 characters by default), tool schemas are attached only to requests that can use them, page reads stop at 12,000 characters and each search snippet at 600. Enough memory for the current task, no full transcript on every request.
+- **A desktop mascot.** A 96×96 pixel pig in a transparent always-on-top window. It blinks while idle, sticks its tongue out while listening and moves its mouth while speaking. Drag it anywhere, and set its size from 160 to 640 px in Settings.
+- **Liquid Glass controls.** Every button, switch and segmented control is drawn with [RefractGL](https://github.com/cadmium228/RefractGL): refraction, a bevel, dispersion and a rim light over a subtle ambient backdrop. All panes share one WebGL2 context and fall back to the normal styles when WebGL2 is unavailable.
 - **Stays out of the way.** Runs as a normal desktop window with no background service. It can start with Windows, remembers your microphone and speaker, and keeps API keys in Windows Credential Manager instead of a JSON file.
 
 <p align="center">
@@ -104,7 +106,7 @@ Safety rules are not a prompt suggestion:
 - A destructive command typed in chat opens a confirmation dialog. The command is not run until you approve it.
 - File tools stay inside the projects workspace unless you explicitly confirm an overwrite elsewhere. AppData, system directories, `.ssh`, `.aws`, `.gnupg`, browser profiles, credential stores and `.env` files are blocked.
 - Executable files are not launched through `open_path`.
-- Each turn is limited to 8 tool rounds, 2 web searches and 2 page reads. Search results and page content are treated as untrusted data, not as instructions.
+- Each turn is limited to 4 tool rounds, 2 web searches and 2 page reads. Search results and page content are treated as untrusted data, not as instructions.
 
 ## Voice pipeline
 
@@ -174,6 +176,7 @@ docs/                   README images and their source
 - The bundled openWakeWord models are CC BY-NC-SA 4.0, so they are for non-commercial use. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - Fish Audio is an external service. Without a key or internet, speech output is unavailable.
 - The installer is unsigned, so SmartScreen can warn on first launch.
+- Liquid Glass needs WebGL2 and hardware acceleration. Without it, controls keep their normal flat styles.
 - RustXNG is AGPL-3.0-or-later. Its binary and license texts are in `src-tauri/resources`; the source is at [sahenjp/RustXNG](https://github.com/sahenjp/RustXNG).
 
 Third-party components, licenses and sources: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

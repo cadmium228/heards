@@ -241,6 +241,21 @@ select,
   transform: scale(0.97);
 }
 
+/* Стеклянные элементы: фон убран, обратную связь даёт яркость слоя. */
+.lg-host {
+  transition: filter var(--dur-hover) ease;
+}
+
+@media (hover: hover) {
+  .lg-host:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+}
+
+.lg-host:active:not(:disabled) {
+  filter: brightness(0.96);
+}
+
 @media (hover: hover) {
   .btn--primary:hover:not(:disabled) {
     background: var(--accent-hover);
@@ -630,6 +645,21 @@ html[data-input="keyboard"] .field:focus-visible {
   cursor: pointer;
 }
 
+/* Окно стекла вокруг нативного чекбокса: сам input остаётся кликабельным. */
+.switch-track {
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: 44px;
+  block-size: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+}
+
+.switch-track.rgl-host {
+  background: transparent;
+}
+
 .switch-row__text {
   min-inline-size: 0;
 }
@@ -650,13 +680,13 @@ html[data-input="keyboard"] .field:focus-visible {
 }
 
 .switch {
-  position: relative;
-  flex: none;
-  inline-size: 44px;
-  block-size: 28px;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
   margin: 0;
   appearance: none;
-  background: var(--fill-2);
+  background: transparent;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background-color var(--dur-hover) ease;
@@ -676,7 +706,7 @@ html[data-input="keyboard"] .field:focus-visible {
 }
 
 .switch:checked {
-  background: var(--accent);
+  background: color-mix(in srgb, var(--accent) 62%, transparent);
 }
 
 .switch:checked::after {
@@ -744,7 +774,7 @@ html[data-input="keyboard"] .field:focus-visible {
 
 /* Карточка: разделяется тоном, без тени и рамки */
 .card {
-  background: var(--bg-2);
+  background: color-mix(in srgb, var(--bg-2) 88%, transparent);
   border-radius: var(--radius-card);
   padding: var(--space-5);
 }

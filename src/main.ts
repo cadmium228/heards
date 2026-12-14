@@ -12,6 +12,7 @@ import "./styles/voice.css";
 import { closeSettings, createChat, openChat, openSettings, pressVoice } from "./lib/actions";
 import { h } from "./lib/dom";
 import { handleEvent } from "./lib/events";
+import { installGlass } from "./lib/glass";
 import { call, errorText, subscribe } from "./lib/ipc";
 import { settings } from "./lib/settingsDraft";
 import { store } from "./lib/store";
@@ -141,8 +142,6 @@ async function boot(): Promise<void> {
     devices: snapshot.devices,
     outputAvailable: snapshot.outputAvailable,
     sttDefaultThreads: snapshot.sttDefaultThreads,
-    firstRun: snapshot.firstRun,
-    wrapper: snapshot.wrapper,
     replyVoice: snapshot.settings.tts.enabled,
   });
   applyTheme(snapshot.settings.theme);
@@ -161,6 +160,7 @@ async function boot(): Promise<void> {
     createSidebar(),
     h("main", { class: "main" }, createChatView(composer), createSettingsView()),
   );
+  installGlass();
 
   const active = snapshot.settings.activeChatId;
   const known = active !== null && snapshot.chats.some((chat) => chat.id === active);

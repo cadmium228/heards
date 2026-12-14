@@ -12,7 +12,6 @@ import type {
   VoiceState,
   WakeStatus,
   WordTiming,
-  WrapperSummary,
 } from "./types";
 
 export type SettingsSection = "model" | "speech" | "tts" | "voice" | "agent" | "appearance";
@@ -55,8 +54,6 @@ export interface AppState {
   devices: { inputs: DeviceInfo[]; outputs: DeviceInfo[] };
   outputAvailable: boolean;
   sttDefaultThreads: number;
-  firstRun: boolean;
-  wrapper: WrapperSummary;
   view: { name: "chat" } | { name: "settings"; section: SettingsSection };
   voice: VoiceUi;
   downloads: Record<string, Download>;
@@ -91,8 +88,6 @@ const initialState = (): AppState => ({
   devices: { inputs: [], outputs: [] },
   outputAvailable: false,
   sttDefaultThreads: 4,
-  firstRun: false,
-  wrapper: { settings: false, key: false },
   view: { name: "chat" },
   voice: initialVoice(),
   downloads: {},

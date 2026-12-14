@@ -283,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn validates_input_like_wrapper() {
+    fn validates_synthesis_input() {
         let mut req = request();
         assert!(req.validate().is_ok());
         req.format = "flac".into();

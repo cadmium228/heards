@@ -110,7 +110,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn content_types_follow_wrapper() {
+    fn content_types_follow_extensions() {
         assert_eq!(audio_content_type("wav"), Some("audio/wav"));
         assert_eq!(audio_content_type("M4A"), Some("audio/mp4"));
         assert_eq!(audio_content_type("txt"), None);

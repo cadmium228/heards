@@ -6,7 +6,7 @@ import { icon } from "../../lib/icons";
 import { call } from "../../lib/ipc";
 import { settings } from "../../lib/settingsDraft";
 import { store } from "../../lib/store";
-import type { ModelCatalog, SecretStatus, Snapshot } from "../../lib/types";
+import type { ModelCatalog, SecretStatus } from "../../lib/types";
 import { busy, button, comboField, heading, numberField, row, secretField, selectField, textField, toggleRow } from "../../ui/controls";
 import { toast, toastError } from "../../ui/toast";
 import { openVoiceLibrary, openCloneDialog } from "./voices";
@@ -123,21 +123,6 @@ function speechCard(section: Section): HTMLElement {
     },
   });
 
-  const fromWrapper = button("Взять ключ из Fish.audio Wrapper", {
-    variant: "quiet",
-    iconName: "download",
-    onClick: () => {
-      call<SecretStatus>("import_fish_key_from_wrapper", { remember })
-        .then((status) => {
-          store.patch((state) => ({ secrets: { ...state.secrets, fish: status } }));
-          showHint();
-          toast(status.persisted ? "Ключ перенесён и сохранён." : "Ключ перенесён — до закрытия приложения.", "success");
-        })
-        .catch(toastError);
-    },
-  });
-  fromWrapper.hidden = !store.get().wrapper.key;
-
   const rememberToggle = toggleRow({
     title: "Запомнить ключ",
     note: "В хранилище учётных данных Windows. Без этого ключ живёт до закрытия приложения.",
@@ -147,41 +132,12 @@ function speechCard(section: Section): HTMLElement {
     },
   });
 
-  const wrapperNote = h("div", { class: "status-line status-line--info" }, h("span", { class: "status-line__text", text: "Голос и манера речи перенесены из Fish.audio Wrapper при первом запуске." }));
-  const wrapperAgain = button("Перенести настройки Wrapper заново", {
-    variant: "quiet",
-    onClick: () => void reimportWrapper(section, wrapperNote),
-  });
-  const wrapperRow = h("div", { class: "wrapper-note" }, wrapperNote, wrapperAgain);
-  wrapperRow.hidden = !store.get().wrapper.settings;
-
   return h(
     "section",
     { class: "card" },
     h("h3", { class: "card__title", text: "Синтез речи" }),
-    h("div", { class: "card__body stack" }, enabled.root, key.root, h("div", { class: "button-row" }, saveKey, removeKey, fromWrapper), rememberToggle.root, wrapperRow),
+    h("div", { class: "card__body stack" }, enabled.root, key.root, h("div", { class: "button-row" }, saveKey, removeKey), rememberToggle.root),
   );
-}
-
-async function reimportWrapper(section: Section, note: HTMLElement): Promise<void> {
-  await settings.flush();
-  try {
-    const imported = await call<{ voiceTitle: string; model: string }>("import_wrapper_tts_settings");
-    // Сервер поменял свои настройки — берём их за основу черновика.
-    const snapshot = await call<Snapshot>("get_state");
-    section.change((draft) => {
-      draft.tts = snapshot.settings.tts;
-    });
-    note.replaceChildren(
-      h("span", {
-        class: "status-line__text",
-        text: imported.voiceTitle ? `Перенесено из Fish.audio Wrapper: голос «${imported.voiceTitle}»` + (imported.model ? `, модель ${imported.model}.` : ".") : "В Fish.audio Wrapper не нашлось настроек озвучивания.",
-      }),
-    );
-    toast("Настройки озвучивания перенесены.", "success");
-  } catch (error) {
-    toastError(error);
-  }
 }
 
 /* ---- Голос ---- */

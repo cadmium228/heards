@@ -1,11 +1,23 @@
 /* Каркас окна, боковая панель и всплывающее меню. */
 
+/* Фон для стеклянных панелей RefractGL: он же виден сквозь полупрозрачные поверхности. */
+#glass-backdrop {
+  position: fixed;
+  inset: 0;
+  inline-size: 100vw;
+  block-size: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .app-root {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   block-size: 100svh;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
 }
 
 .main {
@@ -14,6 +26,7 @@
   flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
+  background: color-mix(in srgb, var(--bg) 91%, transparent);
 }
 
 /* ---- Боковая панель ---- */
@@ -25,7 +38,7 @@
   inline-size: var(--sidebar-w);
   block-size: 100%;
   padding: var(--space-3) var(--space-2);
-  background: var(--bg-2);
+  background: color-mix(in srgb, var(--bg-2) 88%, transparent);
   border-inline-end: 1px solid var(--hairline);
   overflow: hidden;
 }

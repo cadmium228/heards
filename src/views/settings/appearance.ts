@@ -5,7 +5,7 @@ import { clearAllChats } from "../../lib/actions";
 import { h } from "../../lib/dom";
 import { call } from "../../lib/ipc";
 import type { Theme } from "../../lib/types";
-import { button, heading, numberField, segmented, toggleRow } from "../../ui/controls";
+import { button, heading, numberField, rangeField, segmented, toggleRow } from "../../ui/controls";
 import { toastError } from "../../ui/toast";
 import type { Section } from "./section";
 
@@ -57,6 +57,21 @@ export function buildAppearance(section: Section): Node {
   });
   section.bind((saved) => mascot.set(saved.mascot.enabled));
 
+  const mascotSize = rangeField({
+    label: "Размер маскота",
+    value: start.mascot.size,
+    min: 160,
+    max: 640,
+    step: 20,
+    format: (value) => `${value} px`,
+    hint: "Размер прозрачного окна на рабочем столе. Положение можно менять перетаскиванием.",
+    onChange: (value) =>
+      section.change((draft) => {
+        draft.mascot.size = Math.round(value);
+      }),
+  });
+  section.bind((saved) => mascotSize.set(saved.mascot.size));
+
   const autostart = toggleRow({
     title: "Запускать вместе с Windows",
     note: "heards будет открываться при входе в систему. Настройка хранится в реестре текущего пользователя и не требует прав администратора.",
@@ -99,7 +114,7 @@ export function buildAppearance(section: Section): Node {
       "section",
       { class: "card" },
       h("h3", { class: "card__title", text: "Внешний вид" }),
-      h("div", { class: "card__body stack" }, theme.root, collapsed.root, mascot.root, autostart.root),
+      h("div", { class: "card__body stack" }, theme.root, collapsed.root, mascot.root, mascotSize.root, autostart.root),
     ),
     h(
       "section",

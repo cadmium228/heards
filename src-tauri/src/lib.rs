@@ -20,7 +20,6 @@ pub mod util;
 pub mod vad;
 pub mod voice;
 pub mod wakeword;
-pub mod wrapper;
 
 use std::sync::Arc;
 
@@ -137,8 +136,6 @@ pub fn run() {
             commands::set_fish_key,
             commands::forget_fish_key,
             commands::fish_ping,
-            commands::import_fish_key_from_wrapper,
-            commands::import_wrapper_tts_settings,
             commands::tts_models,
             commands::tts_voices,
             commands::tts_voice_languages,

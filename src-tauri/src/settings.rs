@@ -111,6 +111,8 @@ pub struct LlmSettings {
     pub top_p: Option<f32>,
     pub max_tokens: Option<u32>,
     pub context_messages: u32,
+    /// Верхняя граница символов истории в одном запросе.
+    pub context_chars: u32,
     pub reasoning_effort: Option<String>,
     pub stream: bool,
     pub auto_titles: bool,
@@ -127,7 +129,8 @@ impl Default for LlmSettings {
             temperature: None,
             top_p: None,
             max_tokens: None,
-            context_messages: 0,
+            context_messages: 12,
+            context_chars: 12_000,
             reasoning_effort: None,
             stream: true,
             auto_titles: true,
@@ -168,7 +171,7 @@ impl Default for SttSettings {
     }
 }
 
-/// Настройки Fish Audio. Набор полей повторяет Fish.audio Wrapper.
+/// Настройки синтеза Fish Audio: модель, голос, формат и манера речи.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct TtsSettings {
@@ -322,11 +325,16 @@ impl Default for StartupSettings {
 #[serde(default, rename_all = "camelCase")]
 pub struct MascotSettings {
     pub enabled: bool,
+    /// Сторона прозрачного окна маскота в логических пикселях.
+    pub size: u32,
 }
 
 impl Default for MascotSettings {
     fn default() -> Self {
-        MascotSettings { enabled: false }
+        MascotSettings {
+            enabled: false,
+            size: 320,
+        }
     }
 }
 
@@ -368,6 +376,8 @@ impl Settings {
         tts.voice_id = tts.voice_id.trim().to_string();
         tts.temperature = clamp(tts.temperature, 0.0, 2.0);
         self.chats.new_chat_after_minutes = self.chats.new_chat_after_minutes.clamp(0, 10_080);
+        self.llm.context_chars = self.llm.context_chars.clamp(2_000, 65_536);
+        self.mascot.size = self.mascot.size.clamp(160, 640);
         self.search.rustxng_url = self
             .search
             .rustxng_url

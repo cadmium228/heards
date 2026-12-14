@@ -6,7 +6,9 @@
   z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
-  background: var(--bg);
+  background:
+    radial-gradient(90% 70% at 88% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%),
+    var(--bg);
 }
 
 .settings-view[hidden] {
@@ -611,12 +613,6 @@ details.disclosure[open] > summary {
   color: var(--ink-2);
   font-size: var(--text-callout);
   line-height: 1.5;
-}
-
-.wrapper-note {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 /* ---- Узкие окна ---- */

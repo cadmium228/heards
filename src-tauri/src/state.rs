@@ -99,8 +99,6 @@ pub struct AppState {
     /// Озвучивание вне ответа модели: проверка голоса, повтор сообщения.
     standalone: Mutex<Option<(CancelFlag, tauri::async_runtime::JoinHandle<()>)>>,
     speaking: AtomicBool,
-    /// Первый запуск: настроек ещё не было.
-    pub first_run: bool,
 }
 
 fn is_local_base(base_url: &str) -> bool {
@@ -113,7 +111,13 @@ fn is_local_base(base_url: &str) -> bool {
 }
 
 /// Сообщения, которые уйдут модели: системный промпт и хвост истории.
-fn context_messages(chat: &Chat, system_prompt: &str, limit: u32) -> Vec<ChatMessage> {
+/// Как и в Bridge, история ограничена и числом сообщений, и числом символов.
+fn context_messages(
+    chat: &Chat,
+    system_prompt: &str,
+    limit: u32,
+    max_chars: u32,
+) -> Vec<ChatMessage> {
     let mut messages: Vec<ChatMessage> = chat
         .messages
         .iter()
@@ -134,6 +138,16 @@ fn context_messages(chat: &Chat, system_prompt: &str, limit: u32) -> Vec<ChatMes
         .collect();
     if limit > 0 && messages.len() > limit as usize {
         messages.drain(..messages.len() - limit as usize);
+    }
+    if max_chars > 0 {
+        let mut total: usize = messages
+            .iter()
+            .map(|message| message.content.chars().count())
+            .sum();
+        while total > max_chars as usize && messages.len() > 1 {
+            let removed = messages.remove(0);
+            total = total.saturating_sub(removed.content.chars().count());
+        }
     }
     // Некоторые провайдеры не начинают диалог с ответа ассистента.
     while messages
@@ -162,7 +176,6 @@ impl AppState {
             .map_err(|error| format!("Не удалось определить каталог журнала: {error}"))?;
         crate::logging::init(&log_dir, cfg!(debug_assertions));
         let settings_path = config_dir.join("settings.json");
-        let first_run = !settings_path.exists();
         let (mut settings, warning) = Settings::load(&settings_path);
         if let Some(warning) = warning {
             log::warn!("{warning}");
@@ -170,19 +183,6 @@ impl AppState {
         let warning = settings.normalize();
         if !warning.is_empty() {
             log::warn!("настройки: {warning}");
-        }
-        // При первом запуске переносим настройки синтеза из Fish.audio Wrapper, если он стоит.
-        if first_run && crate::wrapper::settings_available() {
-            match crate::wrapper::import_tts(&mut settings.tts) {
-                Ok(imported) => log::info!(
-                    "настройки синтеза перенесены из Fish.audio Wrapper: голос «{}», модель {}",
-                    imported.voice_title,
-                    imported.model
-                ),
-                Err(error) => {
-                    log::warn!("не удалось перенести настройки из Fish.audio Wrapper: {error}")
-                }
-            }
         }
         let secrets = SecretStore::default();
         let chats = ChatStore::new(data_dir.join("chats"))?;
@@ -223,7 +223,6 @@ impl AppState {
             search_process: Mutex::new(None),
             standalone: Mutex::new(None),
             speaking: AtomicBool::new(false),
-            first_run,
         };
         let state = Arc::new(state);
         state.voice.link(Arc::clone(&state));
@@ -354,7 +353,7 @@ impl AppState {
         }
     }
 
-    /// Создаёт или закрывает прозрачное окно маскота.
+    /// Создаёт, закрывает или масштабирует прозрачное окно маскота.
     fn apply_mascot(&self, settings: &Settings) {
         let existing = self.app.get_webview_window("mascot");
         let enabled = settings.mascot.enabled
@@ -365,7 +364,30 @@ impl AppState {
             }
             return;
         }
-        if existing.is_some() {
+        let side = settings.mascot.size.clamp(160, 640) as f64;
+        if let Some(window) = existing {
+            let current = window.inner_size().ok().map(|size| {
+                size.width as f64 / window.scale_factor().unwrap_or(1.0)
+            });
+            if current.is_some_and(|width| (width - side).abs() < 0.5) {
+                return;
+            }
+            let _ = window.set_size(tauri::LogicalSize::new(side, side));
+            // Увеличивая окно, не даём ему уехать за край монитора.
+            if let (Ok(Some(monitor)), Ok(position)) =
+                (window.current_monitor(), window.outer_position())
+            {
+                let physical = (side * monitor.scale_factor()).round() as i32;
+                let origin = monitor.position();
+                let bounds = monitor.size();
+                let max_x = origin.x + bounds.width as i32 - physical;
+                let max_y = origin.y + bounds.height as i32 - physical;
+                let x = position.x.min(max_x).max(origin.x);
+                let y = position.y.min(max_y).max(origin.y);
+                if x != position.x || y != position.y {
+                    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+            }
             return;
         }
         let mut builder = WebviewWindowBuilder::new(
@@ -374,8 +396,8 @@ impl AppState {
             WebviewUrl::App("mascot.html".into()),
         )
         .title("heards")
-        .inner_size(320.0, 320.0)
-        .min_inner_size(180.0, 180.0)
+        .inner_size(side, side)
+        .min_inner_size(120.0, 120.0)
         .decorations(false)
         .transparent(true)
         .always_on_top(true)
@@ -391,7 +413,10 @@ impl AppState {
             let height = size.height as f64 / scale;
             // Повыше нижнего края: иначе прозрачное окно маскота может
             // накрыть кнопку отправки в развёрнутом окне чата.
-            builder = builder.position(width - 340.0, (height - 560.0).max(20.0));
+            builder = builder.position(
+                (width - side - 20.0).max(20.0),
+                (height - side - 240.0).max(20.0),
+            );
         }
         match builder.build() {
             Ok(_) => log::info!("маскот открыт на рабочем столе"),
@@ -715,6 +740,7 @@ impl AppState {
             &chat,
             &settings.llm.system_prompt,
             settings.llm.context_messages,
+            settings.llm.context_chars,
         );
         let mut request = request;
         request.messages = messages;
@@ -776,6 +802,7 @@ impl AppState {
             &chat,
             &settings.llm.system_prompt,
             settings.llm.context_messages,
+            settings.llm.context_chars,
         );
         let mut request = self.llm_request_with(&settings, messages.clone(), None, None)?;
         request.messages = messages;
@@ -1267,10 +1294,10 @@ mod tests {
             ("assistant", "4"),
             ("user", "5"),
         ]);
-        let messages = context_messages(&chat, "промпт", 0);
+        let messages = context_messages(&chat, "промпт", 0, 0);
         assert_eq!(messages.len(), 6);
         assert_eq!(messages[0].role, Role::System);
-        let limited = context_messages(&chat, "", 2);
+        let limited = context_messages(&chat, "", 2, 0);
         assert_eq!(
             limited
                 .iter()
@@ -1279,8 +1306,16 @@ mod tests {
             vec!["5"]
         );
         let assistant_first =
-            context_messages(&chat_with(&[("assistant", "a"), ("user", "b")]), "", 0);
+            context_messages(&chat_with(&[("assistant", "a"), ("user", "b")]), "", 0, 0);
         assert_eq!(assistant_first[0].role, Role::User);
+        let by_chars = context_messages(&chat, "", 0, 3);
+        assert_eq!(
+            by_chars
+                .iter()
+                .map(|message| message.content.as_str())
+                .collect::<Vec<_>>(),
+            vec!["3", "4", "5"]
+        );
     }
 
     #[test]
@@ -1288,6 +1323,6 @@ mod tests {
         let mut chat = chat_with(&[("user", "вопрос")]);
         chat.messages
             .push(Message::new("assistant", "   ", MessageStatus::Pending));
-        assert_eq!(context_messages(&chat, "", 0).len(), 1);
+        assert_eq!(context_messages(&chat, "", 0, 0).len(), 1);
     }
 }

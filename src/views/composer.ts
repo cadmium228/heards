@@ -73,8 +73,15 @@ export function createComposer(): Composer {
 
   const resize = () => {
     input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, MAX_HEIGHT)}px`;
+    const line = Number.parseFloat(getComputedStyle(input).lineHeight) || 24;
+    // До загрузки шрифта scrollHeight может быть меньше строки; не даём полю схлопнуться.
+    const natural = Math.max(input.scrollHeight, Math.ceil(line) + 8);
+    input.style.height = `${Math.min(natural, MAX_HEIGHT)}px`;
   };
+
+  requestAnimationFrame(resize);
+  window.addEventListener("resize", resize);
+  document.fonts?.ready.then(resize).catch(() => undefined);
 
   const sync = () => {
     send.toggleAttribute("disabled", !input.value.trim());

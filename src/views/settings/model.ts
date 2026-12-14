@@ -615,10 +615,22 @@ function parametersCard(section: Section): HTMLElement {
     min: 0,
     max: 400,
     step: 2,
-    hint: "Сколько последних сообщений модель видит. 0 — весь разговор.",
+    hint: "Сколько последних сообщений модель видит. 0 — без ограничения по числу, но действует лимит символов.",
     onChange: (value) =>
       section.change((draft) => {
         draft.llm.contextMessages = Math.max(0, Math.round(value ?? 0));
+      }),
+  });
+  const contextChars = numberField({
+    label: "Символов в контексте",
+    value: start.contextChars,
+    min: 2_000,
+    max: 65_536,
+    step: 1_000,
+    hint: "Верхняя граница истории в одном запросе. Старые сообщения отбрасываются, свежий вопрос остаётся.",
+    onChange: (value) =>
+      section.change((draft) => {
+        draft.llm.contextChars = Math.max(2_000, Math.round(value ?? 12_000));
       }),
   });
   const effort = selectField({
@@ -662,6 +674,7 @@ function parametersCard(section: Section): HTMLElement {
     topP.set(llm.topP === null ? "" : String(llm.topP));
     maxTokens.set(llm.maxTokens === null ? "" : String(llm.maxTokens));
     context.set(String(llm.contextMessages));
+    contextChars.set(String(llm.contextChars));
     effort.set(llm.reasoningEffort ?? "");
     stream.set(llm.stream);
     titles.set(llm.autoTitles);
@@ -671,6 +684,6 @@ function parametersCard(section: Section): HTMLElement {
     "section",
     { class: "card" },
     h("h3", { class: "card__title", text: "Параметры ответа" }),
-    h("div", { class: "card__body stack" }, prompt.root, row(temperature, topP, maxTokens), row(context, effort), stream.root, titles.root),
+    h("div", { class: "card__body stack" }, prompt.root, row(temperature, topP, maxTokens), row(context, contextChars), effort.root, stream.root, titles.root),
   );
 }

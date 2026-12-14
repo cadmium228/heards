@@ -586,8 +586,8 @@ mod tests {
     }
 
     #[test]
-    fn scope_queries_match_wrapper_endpoints() {
-        // Строки запроса собираются в том же порядке, что и в Fish.audio Wrapper.
+    fn scope_queries_match_endpoints() {
+        // Строки запроса собираются в порядке параметров Fish Audio API.
         let languages = unique_strings(&["RU".to_string(), "ru".to_string(), "en".to_string()]);
         assert_eq!(languages, vec!["RU", "en"]);
     }

@@ -33,7 +33,6 @@ use crate::{
     stt::ModelStatus,
     util::{CancelFlag, CmdResult},
     wakeword::WakeStatus,
-    wrapper,
 };
 
 #[derive(Serialize)]
@@ -48,7 +47,6 @@ pub(crate) struct DevicesView {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Snapshot {
     settings: Settings,
-    first_run: bool,
     /// Наличие ключей по идентификатору провайдера и `fish` для Fish Audio; сами ключи не отдаются.
     secrets: HashMap<String, SecretStatus>,
     chats: Vec<ChatSummary>,
@@ -57,7 +55,6 @@ pub(crate) struct Snapshot {
     devices: DevicesView,
     output_available: bool,
     stt_default_threads: usize,
-    wrapper: wrapper::WrapperSummary,
 }
 
 fn secrets_view(state: &AppState) -> HashMap<String, SecretStatus> {
@@ -90,7 +87,6 @@ fn devices_view() -> DevicesView {
 fn snapshot(state: &AppState) -> Snapshot {
     Snapshot {
         settings: state.settings(),
-        first_run: state.first_run,
         secrets: secrets_view(state),
         chats: state.chats.list(),
         stt_models: state.stt.status(),
@@ -98,7 +94,6 @@ fn snapshot(state: &AppState) -> Snapshot {
         devices: devices_view(),
         output_available: state.playback.is_available(),
         stt_default_threads: crate::stt::default_threads(),
-        wrapper: wrapper::summary(),
     }
 }
 
@@ -384,33 +379,6 @@ pub(crate) fn forget_fish_key(state: State<'_, Arc<AppState>>) -> CmdResult<Secr
 #[tauri::command]
 pub(crate) async fn fish_ping(app: AppHandle, api_key: Option<String>) -> CmdResult<()> {
     fish_client(&app_state(&app), api_key)?.ping().await
-}
-
-#[tauri::command]
-pub(crate) fn import_fish_key_from_wrapper(
-    state: State<'_, Arc<AppState>>,
-    remember: bool,
-) -> CmdResult<SecretStatus> {
-    state.secrets.import_fish_key_from_wrapper(remember)?;
-    Ok(secret_view(&state, &SecretKind::FishAudio))
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct WrapperImport {
-    voice_title: String,
-    model: String,
-}
-
-#[tauri::command]
-pub(crate) fn import_wrapper_tts_settings(
-    state: State<'_, Arc<AppState>>,
-) -> CmdResult<WrapperImport> {
-    let imported = state.update_settings(|settings| wrapper::import_tts(&mut settings.tts))??;
-    Ok(WrapperImport {
-        voice_title: imported.voice_title,
-        model: imported.model,
-    })
 }
 
 #[tauri::command]

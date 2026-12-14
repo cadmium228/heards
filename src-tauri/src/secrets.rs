@@ -22,10 +22,6 @@ impl SecretKind {
     }
 }
 
-/// Ключ, импортированный из Fish.audio Wrapper.
-pub const WRAPPER_SERVICE: &str = "fish-audio-wrapper";
-pub const WRAPPER_ACCOUNT: &str = "api-key";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SecretStatus {
@@ -103,20 +99,5 @@ impl SecretStore {
                     .strip_prefix("llm:")
                     .is_some_and(|id| live.contains(&id.to_string()))
         });
-    }
-
-    /// Ключ Fish Audio из Fish.audio Wrapper — только по явному запросу пользователя.
-    pub fn import_fish_key_from_wrapper(&self, remember: bool) -> Result<(), String> {
-        let secret = keyring::Entry::new(WRAPPER_SERVICE, WRAPPER_ACCOUNT)
-            .and_then(|entry| entry.get_password())
-            .map_err(|_| {
-                "В Fish.audio Wrapper нет сохранённого ключа. Вставьте его вручную.".to_string()
-            })?;
-        if secret.is_empty() {
-            return Err(
-                "В Fish.audio Wrapper нет сохранённого ключа. Вставьте его вручную.".to_string(),
-            );
-        }
-        self.set(&SecretKind::FishAudio, &secret, remember)
     }
 }
