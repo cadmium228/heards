@@ -84,18 +84,18 @@ export function buildAppearance(section: Section): Node {
   section.bind((saved) => autostart.set(saved.startup.autostart));
 
   const idle = numberField({
-    label: "Новый чат после паузы, минут",
-    value: start.chats.newChatAfterMinutes,
+    label: "Новый чат после паузы, секунд",
+    value: start.chats.newChatAfterSeconds,
     min: 0,
-    max: 10_080,
+    max: 604_800,
     step: 1,
     hint: "Если с последнего сообщения прошло больше — следующий вопрос начнёт новый разговор. 0 — продолжать текущий.",
     onChange: (value) =>
       section.change((draft) => {
-        draft.chats.newChatAfterMinutes = value === null ? 0 : Math.round(value);
+        draft.chats.newChatAfterSeconds = value === null ? 0 : Math.round(value);
       }),
   });
-  section.bind((saved) => idle.set(String(saved.chats.newChatAfterMinutes)));
+  section.bind((saved) => idle.set(String(saved.chats.newChatAfterSeconds)));
 
   const version = h("dd", { class: "about__version", text: "…" });
   getVersion()

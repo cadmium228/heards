@@ -10,6 +10,7 @@ import "./styles/settings.css";
 import "./styles/voice.css";
 
 import { closeSettings, createChat, openChat, openSettings, pressVoice } from "./lib/actions";
+import { startAsciiBackdrop } from "./lib/asciiBackdrop";
 import { h } from "./lib/dom";
 import { handleEvent } from "./lib/events";
 import { installGlass } from "./lib/glass";
@@ -160,6 +161,7 @@ async function boot(): Promise<void> {
     createSidebar(),
     h("main", { class: "main" }, createChatView(composer), createSettingsView()),
   );
+  startAsciiBackdrop();
   installGlass();
 
   const active = snapshot.settings.activeChatId;

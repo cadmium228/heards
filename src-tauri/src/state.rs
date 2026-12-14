@@ -111,13 +111,7 @@ fn is_local_base(base_url: &str) -> bool {
 }
 
 /// Сообщения, которые уйдут модели: системный промпт и хвост истории.
-/// Как и в Bridge, история ограничена и числом сообщений, и числом символов.
-fn context_messages(
-    chat: &Chat,
-    system_prompt: &str,
-    limit: u32,
-    max_chars: u32,
-) -> Vec<ChatMessage> {
+fn context_messages(chat: &Chat, system_prompt: &str, limit: u32) -> Vec<ChatMessage> {
     let mut messages: Vec<ChatMessage> = chat
         .messages
         .iter()
@@ -138,16 +132,6 @@ fn context_messages(
         .collect();
     if limit > 0 && messages.len() > limit as usize {
         messages.drain(..messages.len() - limit as usize);
-    }
-    if max_chars > 0 {
-        let mut total: usize = messages
-            .iter()
-            .map(|message| message.content.chars().count())
-            .sum();
-        while total > max_chars as usize && messages.len() > 1 {
-            let removed = messages.remove(0);
-            total = total.saturating_sub(removed.content.chars().count());
-        }
     }
     // Некоторые провайдеры не начинают диалог с ответа ассистента.
     while messages
@@ -740,7 +724,6 @@ impl AppState {
             &chat,
             &settings.llm.system_prompt,
             settings.llm.context_messages,
-            settings.llm.context_chars,
         );
         let mut request = request;
         request.messages = messages;
@@ -802,7 +785,6 @@ impl AppState {
             &chat,
             &settings.llm.system_prompt,
             settings.llm.context_messages,
-            settings.llm.context_chars,
         );
         let mut request = self.llm_request_with(&settings, messages.clone(), None, None)?;
         request.messages = messages;
@@ -1294,10 +1276,10 @@ mod tests {
             ("assistant", "4"),
             ("user", "5"),
         ]);
-        let messages = context_messages(&chat, "промпт", 0, 0);
+        let messages = context_messages(&chat, "промпт", 0);
         assert_eq!(messages.len(), 6);
         assert_eq!(messages[0].role, Role::System);
-        let limited = context_messages(&chat, "", 2, 0);
+        let limited = context_messages(&chat, "", 2);
         assert_eq!(
             limited
                 .iter()
@@ -1306,16 +1288,8 @@ mod tests {
             vec!["5"]
         );
         let assistant_first =
-            context_messages(&chat_with(&[("assistant", "a"), ("user", "b")]), "", 0, 0);
+            context_messages(&chat_with(&[("assistant", "a"), ("user", "b")]), "", 0);
         assert_eq!(assistant_first[0].role, Role::User);
-        let by_chars = context_messages(&chat, "", 0, 3);
-        assert_eq!(
-            by_chars
-                .iter()
-                .map(|message| message.content.as_str())
-                .collect::<Vec<_>>(),
-            vec!["3", "4", "5"]
-        );
     }
 
     #[test]
@@ -1323,6 +1297,6 @@ mod tests {
         let mut chat = chat_with(&[("user", "вопрос")]);
         chat.messages
             .push(Message::new("assistant", "   ", MessageStatus::Pending));
-        assert_eq!(context_messages(&chat, "", 0, 0).len(), 1);
+        assert_eq!(context_messages(&chat, "", 0).len(), 1);
     }
 }

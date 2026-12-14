@@ -29,6 +29,12 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, S
 /// Запасное сочетание, если в настройках пусто или строка не разобралась.
 const DEFAULT_PUSH_TO_TALK: &str = "Control+Alt+Space";
 
+/// Иконка окна: та же, что встроена в exe. Без неё панель задач может
+/// показать стандартный значок Tauri вместо пигги.
+fn window_icon() -> Option<tauri::image::Image<'static>> {
+    tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png")).ok()
+}
+
 /// Перевешивает запись-по-удержанию на новое сочетание. Пустая строка —
 /// выключить. Старое сочетание снимается, чтобы не осталось двух активных.
 pub(crate) fn bind_push_to_talk(app: &tauri::AppHandle, accelerator: &str) -> Result<(), String> {
@@ -107,10 +113,12 @@ pub fn run() {
                 .find(|window| window.label == "main")
                 .cloned()
                 .ok_or_else(|| std::io::Error::other("в конфигурации нет главного окна"))?;
-            tauri::WebviewWindowBuilder::from_config(app.handle(), &main)
-                .map_err(std::io::Error::other)?
-                .build()
+            let mut builder = tauri::WebviewWindowBuilder::from_config(app.handle(), &main)
                 .map_err(std::io::Error::other)?;
+            if let Some(icon) = window_icon() {
+                builder = builder.icon(icon).map_err(std::io::Error::other)?;
+            }
+            builder.build().map_err(std::io::Error::other)?;
             let configured = state.settings().voice.push_to_talk.clone();
             if let Err(error) = bind_push_to_talk(app.handle(), &configured) {
                 log::warn!("горячая клавиша «{configured}»: {error}");

@@ -111,8 +111,6 @@ pub struct LlmSettings {
     pub top_p: Option<f32>,
     pub max_tokens: Option<u32>,
     pub context_messages: u32,
-    /// Верхняя граница символов истории в одном запросе.
-    pub context_chars: u32,
     pub reasoning_effort: Option<String>,
     pub stream: bool,
     pub auto_titles: bool,
@@ -129,8 +127,7 @@ impl Default for LlmSettings {
             temperature: None,
             top_p: None,
             max_tokens: None,
-            context_messages: 12,
-            context_chars: 12_000,
+            context_messages: 0,
             reasoning_effort: None,
             stream: true,
             auto_titles: true,
@@ -259,15 +256,19 @@ impl Default for VoiceSettings {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ChatsSettings {
-    /// Минуты простоя, после которых следующее сообщение начнёт новый чат.
+    /// Секунды простоя, после которых следующее сообщение начнёт новый чат.
     /// `0` — продолжать текущий чат при любой паузе.
-    pub new_chat_after_minutes: u32,
+    pub new_chat_after_seconds: u32,
+    /// Старое значение в минутах: переносим его при загрузке, чтобы настройка не потерялась.
+    #[serde(rename = "newChatAfterMinutes", default, skip_serializing)]
+    legacy_minutes: Option<u32>,
 }
 
 impl Default for ChatsSettings {
     fn default() -> Self {
         ChatsSettings {
-            new_chat_after_minutes: 0,
+            new_chat_after_seconds: 0,
+            legacy_minutes: None,
         }
     }
 }
@@ -375,8 +376,12 @@ impl Settings {
         tts.model = tts.model.trim().to_string();
         tts.voice_id = tts.voice_id.trim().to_string();
         tts.temperature = clamp(tts.temperature, 0.0, 2.0);
-        self.chats.new_chat_after_minutes = self.chats.new_chat_after_minutes.clamp(0, 10_080);
-        self.llm.context_chars = self.llm.context_chars.clamp(2_000, 65_536);
+        if let Some(minutes) = self.chats.legacy_minutes.take() {
+            if self.chats.new_chat_after_seconds == 0 {
+                self.chats.new_chat_after_seconds = minutes.saturating_mul(60);
+            }
+        }
+        self.chats.new_chat_after_seconds = self.chats.new_chat_after_seconds.clamp(0, 604_800);
         self.mascot.size = self.mascot.size.clamp(160, 640);
         self.search.rustxng_url = self
             .search
@@ -443,11 +448,12 @@ mod tests {
     fn missing_fields_fall_back_to_defaults() {
         let json =
             br#"{"theme":"dark","llm":{"model":"gpt-4o-mini"},"chats":{"newChatAfterMinutes":45}}"#;
-        let settings: Settings = serde_json::from_slice(json).unwrap();
+        let mut settings: Settings = serde_json::from_slice(json).unwrap();
+        settings.normalize();
         assert_eq!(settings.theme, Theme::Dark);
         assert_eq!(settings.llm.model, "gpt-4o-mini");
         assert_eq!(settings.llm.providers.len(), 1);
-        assert_eq!(settings.chats.new_chat_after_minutes, 45);
+        assert_eq!(settings.chats.new_chat_after_seconds, 2_700);
         assert_eq!(settings.tts.model, "s3-pro");
         assert_eq!(settings.voice.silence_ms, 700);
         assert!(!settings.agent.enabled);

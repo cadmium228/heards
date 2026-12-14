@@ -599,19 +599,19 @@ impl Orchestrator {
 /// новый разговор — так же, как это делает поле ввода для текста.
 fn fresh_chat_after_idle(state: &Arc<AppState>, chat_id: String) -> String {
     let settings = state.settings();
-    let minutes = settings.chats.new_chat_after_minutes;
-    if minutes == 0 {
+    let seconds = settings.chats.new_chat_after_seconds;
+    if seconds == 0 {
         return chat_id;
     }
     let Some(chat) = state.chats.get(&chat_id) else {
         return chat_id;
     };
-    if chat.messages.is_empty() || now_ms() - chat.updated_at < i64::from(minutes) * 60_000 {
+    if chat.messages.is_empty() || now_ms() - chat.updated_at < i64::from(seconds) * 1_000 {
         return chat_id;
     }
     let fresh = state.chats.create(&settings.llm.model);
     let _ = state.update_settings(|settings| settings.active_chat_id = Some(fresh.id.clone()));
-    log::info!("с последнего сообщения прошло больше {minutes} мин — начинаю новый чат");
+    log::info!("с последнего сообщения прошло больше {seconds} с — начинаю новый чат");
     fresh.id
 }
 

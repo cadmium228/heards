@@ -169,12 +169,12 @@ export async function sendMessage(content: string, speak: boolean): Promise<bool
     return false;
   }
   // После долгой паузы следующий вопрос начинает новый разговор.
-  const idleMinutes = store.get().settings?.chats?.newChatAfterMinutes ?? 0;
+  const idleSeconds = store.get().settings?.chats?.newChatAfterSeconds ?? 0;
   const current = store.get().chat;
   const active = current?.messages.some((message) => message.role === "assistant" && message.status === "pending") ?? false;
-  if (current && idleMinutes > 0 && current.messages.length > 0 && !active) {
+  if (current && idleSeconds > 0 && current.messages.length > 0 && !active) {
     const lastAt = Math.max(current.updatedAt || 0, current.messages.at(-1)?.createdAt || 0);
-    if (Date.now() - lastAt >= idleMinutes * 60_000) {
+    if (Date.now() - lastAt >= idleSeconds * 1_000) {
       await createChat();
     }
   }

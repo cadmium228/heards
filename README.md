@@ -25,9 +25,10 @@
 - **Local hearing.** GigaAM runs on ONNX Runtime on this PC. Microphone audio is cleaned with RNNoise and automatic gain, and 48 kHz input is resampled to 16 kHz only for recognition and wake word.
 - **Your model, your rules.** OpenAI-compatible servers, Anthropic and Gemini, several providers side by side, custom headers, TLS verification, streaming, reasoning output, system prompt, temperature, top-p, token limits and context size.
 - **An agent with hands.** The model can search the web, read pages, open applications and links, create and read files, show files in Explorer, open YouTube Music and run terminal commands. Destructive actions have a separate gate.
-- **Token discipline.** Chat history is capped by both message count and characters (12 messages and 12,000 characters by default), tool schemas are attached only to requests that can use them, page reads stop at 12,000 characters and each search snippet at 600. Enough memory for the current task, no full transcript on every request.
+- **Lean requests.** Tool schemas are attached only when a request can use them. Page text is capped at 12,000 characters and each search snippet at 600, so one long page cannot flood the context.
 - **A desktop mascot.** A 96×96 pixel pig in a transparent always-on-top window. It blinks while idle, sticks its tongue out while listening and moves its mouth while speaking. Drag it anywhere, and set its size from 160 to 640 px in Settings.
 - **Liquid Glass controls.** Every button, switch and segmented control is drawn with [RefractGL](https://github.com/cadmium228/RefractGL): refraction, a bevel, dispersion and a rim light over a subtle ambient backdrop. All panes share one WebGL2 context and fall back to the normal styles when WebGL2 is unavailable.
+- **ASCII backdrop.** A slowly rotating `donut.c`-style torus fills the background behind the translucent panels, drawn in the monospace grid and dimmed so it never competes with text.
 - **Stays out of the way.** Runs as a normal desktop window with no background service. It can start with Windows, remembers your microphone and speaker, and keeps API keys in Windows Credential Manager instead of a JSON file.
 
 <p align="center">

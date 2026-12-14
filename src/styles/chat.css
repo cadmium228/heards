@@ -53,7 +53,7 @@
 .chat-header__actions {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.5rem;
 }
 
 .agent-toggle[aria-pressed="true"] {
@@ -155,7 +155,7 @@
 .msg__actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .msg__meta {
@@ -581,7 +581,7 @@ html[data-input="keyboard"] .composer__input:focus-visible {
 .composer__right {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.65rem;
 }
 
 .send-btn {

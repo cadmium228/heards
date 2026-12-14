@@ -27,8 +27,6 @@ export interface LlmSettings {
   topP: number | null;
   maxTokens: number | null;
   contextMessages: number;
-  /** Верхняя граница символов истории в одном запросе. */
-  contextChars: number;
   reasoningEffort: string | null;
   stream: boolean;
   autoTitles: boolean;
@@ -75,8 +73,8 @@ export interface VoiceSettings {
 }
 
 export interface ChatsSettings {
-  /** Минуты простоя, после которых следующее сообщение начнёт новый чат; 0 — никогда. */
-  newChatAfterMinutes: number;
+  /** Секунды простоя, после которых следующее сообщение начнёт новый чат; 0 — никогда. */
+  newChatAfterSeconds: number;
 }
 
 export interface AgentSettings {
