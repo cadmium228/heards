@@ -11,6 +11,7 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, RwLock,
     },
+    time::Duration,
 };
 
 use serde_json::json;
@@ -55,6 +56,10 @@ impl Notifier {
             if let Some(data) = payload.get("data") {
                 let _ = self.app.emit("mascot/state", data.clone());
             }
+        } else if event == "mascot/timers" || event == "mascot/timer-expired" {
+            if let Some(data) = payload.get("data") {
+                let _ = self.app.emit(event, data.clone());
+            }
         }
         if let Some(channel) = unlock(&self.channel).as_ref() {
             if let Err(error) = channel.send(payload) {
@@ -80,6 +85,18 @@ struct TurnProgress {
     reasoning: String,
 }
 
+/// Таймер или напоминание, которое показывает маскот.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TimerEntry {
+    pub id: String,
+    pub label: String,
+    /// Момент срабатывания, миллисекунды Unix.
+    pub due_at: i64,
+    /// `timer` или `reminder`.
+    pub kind: String,
+}
+
 pub struct AppState {
     pub app: AppHandle,
     settings_path: PathBuf,
@@ -99,6 +116,8 @@ pub struct AppState {
     /// Озвучивание вне ответа модели: проверка голоса, повтор сообщения.
     standalone: Mutex<Option<(CancelFlag, tauri::async_runtime::JoinHandle<()>)>>,
     speaking: AtomicBool,
+    /// Активные таймеры и напоминания.
+    timers: Mutex<Vec<TimerEntry>>,
 }
 
 fn is_local_base(base_url: &str) -> bool {
@@ -207,9 +226,11 @@ impl AppState {
             search_process: Mutex::new(None),
             standalone: Mutex::new(None),
             speaking: AtomicBool::new(false),
+            timers: Mutex::new(Vec::new()),
         };
         let state = Arc::new(state);
         state.voice.link(Arc::clone(&state));
+        state.start_timer_loop();
         state.apply_settings(&state.settings());
         Ok(state)
     }
@@ -403,7 +424,10 @@ impl AppState {
             );
         }
         match builder.build() {
-            Ok(_) => log::info!("маскот открыт на рабочем столе"),
+            Ok(_) => {
+                log::info!("маскот открыт на рабочем столе");
+                self.emit_timers();
+            }
             Err(error) => log::warn!("не удалось открыть окно маскота: {error}"),
         }
     }
@@ -628,6 +652,77 @@ impl AppState {
         unlock(&self.confirmations)
             .remove(id)
             .is_some_and(|sender| sender.send(approved).is_ok())
+    }
+
+    /// Добавляет таймер или напоминание и сразу отправляет список маскоту.
+    pub fn add_timer(&self, label: String, due_at: i64, kind: &str) -> TimerEntry {
+        let entry = TimerEntry {
+            id: crate::util::new_id(),
+            label,
+            due_at,
+            kind: kind.to_string(),
+        };
+        {
+            let mut timers = unlock(&self.timers);
+            timers.push(entry.clone());
+            timers.sort_by_key(|timer| timer.due_at);
+        }
+        self.emit_timers();
+        log::info!(
+            "{} «{}» на {}",
+            if kind == "reminder" { "напоминание" } else { "таймер" },
+            entry.label,
+            chrono::DateTime::from_timestamp_millis(due_at)
+                .map(|time| time.with_timezone(&chrono::Local).format("%H:%M:%S").to_string())
+                .unwrap_or_else(|| due_at.to_string())
+        );
+        entry
+    }
+
+    fn emit_timers(&self) {
+        let timers = unlock(&self.timers).clone();
+        self.notifier.emit("mascot/timers", json!({ "timers": timers }));
+    }
+
+    fn tick_timers(&self) {
+        let now = now_ms();
+        let mut due = Vec::new();
+        let has_timers;
+        {
+            let mut timers = unlock(&self.timers);
+            let mut keep = Vec::with_capacity(timers.len());
+            for timer in timers.drain(..) {
+                if timer.due_at <= now {
+                    due.push(timer);
+                } else {
+                    keep.push(timer);
+                }
+            }
+            has_timers = !keep.is_empty();
+            *timers = keep;
+        }
+        if !due.is_empty() || has_timers {
+            self.emit_timers();
+        }
+        if due.is_empty() {
+            return;
+        }
+        for timer in &due {
+            self.notifier.emit("timer/expired", timer);
+            self.notifier.emit("mascot/timer-expired", timer);
+        }
+        self.playback.play_chime();
+    }
+
+    fn start_timer_loop(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(500));
+            let Some(state) = weak.upgrade() else {
+                break;
+            };
+            state.tick_timers();
+        });
     }
 
     /// Останавливает локальный поиск, если его запускало приложение.

@@ -6,6 +6,13 @@ import "./styles/mascot.css";
 
 type Phase = "idle" | "listening" | "thinking" | "speaking";
 
+interface TimerInfo {
+  id: string;
+  label: string;
+  dueAt: number;
+  kind: string;
+}
+
 const FRAMES = {
   idle: "/mascot/01_idle.png",
   blink: "/mascot/02_blink.png",
@@ -18,6 +25,9 @@ type Frame = keyof typeof FRAMES;
 
 const layers = Array.from(document.querySelectorAll<HTMLImageElement>(".mascot__layer"));
 const root = document.getElementById("mascot");
+const timerElement = document.getElementById("mascot-timer");
+const timerLabel = timerElement?.querySelector<HTMLElement>(".mascot__timer-label");
+const timerTime = timerElement?.querySelector<HTMLElement>(".mascot__timer-time");
 const mascotWindow = getCurrentWindow();
 for (const src of Object.values(FRAMES)) {
   const image = new Image();
@@ -166,6 +176,61 @@ void listen<{ state?: Phase }>("mascot/state", (event) => {
 });
 
 document.addEventListener("contextmenu", (event) => event.preventDefault());
+
+/* ---- Отсчёт таймера ---- */
+
+let timers: TimerInfo[] = [];
+let expiredUntil = 0;
+let expiredLabel = "";
+
+const formatRemaining = (milliseconds: number): string => {
+  const total = Math.max(0, Math.ceil(milliseconds / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
+};
+
+const renderTimer = (): void => {
+  if (!timerElement || !timerLabel || !timerTime) {
+    return;
+  }
+  const now = Date.now();
+  if (now < expiredUntil) {
+    timerElement.hidden = false;
+    timerElement.classList.add("is-done");
+    timerLabel.textContent = expiredLabel || "Таймер";
+    timerTime.textContent = "Время!";
+    return;
+  }
+  timerElement.classList.remove("is-done");
+  const next = timers
+    .filter((timer) => timer.dueAt > now)
+    .sort((left, right) => left.dueAt - right.dueAt)[0];
+  if (!next) {
+    timerElement.hidden = true;
+    return;
+  }
+  timerElement.hidden = false;
+  timerLabel.textContent = next.label || (next.kind === "reminder" ? "Напоминание" : "Таймер");
+  timerTime.textContent = formatRemaining(next.dueAt - now);
+};
+
+if (timerElement) {
+  window.setInterval(renderTimer, 250);
+}
+
+void listen<{ timers?: TimerInfo[] }>("mascot/timers", (event) => {
+  timers = Array.isArray(event.payload?.timers) ? event.payload.timers : [];
+  renderTimer();
+}).catch(() => undefined);
+
+void listen<TimerInfo>("mascot/timer-expired", (event) => {
+  expiredUntil = Date.now() + 6_000;
+  expiredLabel = event.payload?.label || "Таймер";
+  renderTimer();
+}).catch(() => undefined);
 
 // Перетаскивание всего окна за пигги.
 root?.addEventListener("mousedown", (event) => {

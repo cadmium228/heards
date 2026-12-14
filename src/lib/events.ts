@@ -158,6 +158,12 @@ export function handleEvent({ event, data }: AppEvent): void {
         }));
       }
       break;
+    case "timer/expired": {
+      const label = typeof payload.label === "string" && payload.label.trim() ? payload.label : "Таймер";
+      toast(`Таймер: ${label}`, "info", 8000);
+      announce("Таймер сработал");
+      break;
+    }
     default:
       break;
   }

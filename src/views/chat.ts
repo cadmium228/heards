@@ -111,7 +111,7 @@ export function createChatView(composer: Composer): HTMLElement {
         void settings.flush();
         toast(
           next
-            ? "Агент включён: модель может открывать приложения, сайты и музыку."
+            ? "Агент включён: модель может выполнять действия на компьютере."
             : "Агент выключен: обычный чат.",
           "info",
           5000,

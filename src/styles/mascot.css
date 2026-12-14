@@ -38,6 +38,49 @@ body {
   opacity: 1;
 }
 
+/* Отсчёт таймера рядом с пигги. */
+.mascot__timer {
+  position: absolute;
+  inset-block-start: 3%;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-inline-size: 94%;
+  padding: 6px 11px;
+  border: 1px solid rgb(255 255 255 / .2);
+  border-radius: 999px;
+  background: rgb(12 12 14 / .72);
+  color: #fff;
+  font: 600 13px / 1.2 "Consolas", "Segoe UI", monospace;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .35);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.mascot__timer[hidden] {
+  display: none;
+}
+
+.mascot__timer.is-done {
+  background: rgb(176 71 42 / .9);
+  border-color: rgb(255 255 255 / .35);
+}
+
+.mascot__timer-label {
+  max-inline-size: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgb(255 255 255 / .72);
+}
+
+.mascot__timer-time {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot__layer {
     transition: none;

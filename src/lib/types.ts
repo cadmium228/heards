@@ -77,11 +77,15 @@ export interface ChatsSettings {
   newChatAfterSeconds: number;
 }
 
+export type SafetyLevel = "strict" | "confirm" | "off";
+
 export interface AgentSettings {
-  /** Модель может вызывать инструменты: приложения, сайты, музыку, терминал. */
+  /** Модель может вызывать инструменты: приложения, сайты, файлы, таймеры, терминал. */
   enabled: boolean;
   /** Разрешить команды в терминале. */
   terminal: boolean;
+  /** Насколько строго спрашивать перед опасными действиями. */
+  safety: SafetyLevel;
 }
 
 export interface SearchSettings {

@@ -254,6 +254,35 @@ impl Playback {
         self.shared.generation.fetch_add(1, Ordering::Release);
     }
 
+    /// Короткий трёхнотный сигнал таймера. Не трогает очередь речи:
+    /// звенит после текущей фразы, если ассистент в этот момент говорит.
+    pub fn play_chime(&self) {
+        let rate = self.sample_rate();
+        if rate == 0 {
+            return;
+        }
+        let notes = [(880.0_f32, 0.0_f32), (1108.73, 0.16), (1318.51, 0.32)];
+        let duration = 1.15_f32;
+        let count = (rate as f32 * duration) as usize;
+        let mut samples = Vec::with_capacity(count);
+        for index in 0..count {
+            let time = index as f32 / rate as f32;
+            let mut value = 0.0_f32;
+            for (frequency, start) in notes {
+                let local = time - start;
+                if local < 0.0 {
+                    continue;
+                }
+                let envelope = (-local * 6.5).exp();
+                value += (std::f32::consts::TAU * frequency * local).sin() * envelope;
+            }
+            samples.push(value * 0.22);
+        }
+        let mut track = self.new_track(rate);
+        track.push(&samples);
+        track.finish();
+    }
+
     pub fn set_volume(&self, volume: f32) {
         self.shared
             .volume

@@ -24,9 +24,9 @@
 - **Talk instead of typing.** Press a global hotkey, speak, release. Or enable a wake word and keep your hands where they are. Answers arrive as text and, if you want, as speech.
 - **Local hearing.** GigaAM runs on ONNX Runtime on this PC. Microphone audio is cleaned with RNNoise and automatic gain, and 48 kHz input is resampled to 16 kHz only for recognition and wake word.
 - **Your model, your rules.** OpenAI-compatible servers, Anthropic and Gemini, several providers side by side, custom headers, TLS verification, streaming, reasoning output, system prompt, temperature, top-p, token limits and context size.
-- **An agent with hands.** The model can search the web, read pages, open applications and links, create and read files, show files in Explorer, open YouTube Music and run terminal commands. Destructive actions have a separate gate.
+- **An agent with hands.** The model can search the web, read pages, open applications and links, create and read files, show files in Explorer, set timers and reminders, manage power and run terminal commands. The safety level decides whether dangerous actions ask first, are blocked from voice or run immediately.
 - **Lean requests.** Tool schemas are attached only when a request can use them. Page text is capped at 12,000 characters and each search snippet at 600, so one long page cannot flood the context.
-- **A desktop mascot.** A 96×96 pixel pig in a transparent always-on-top window. It blinks while idle, sticks its tongue out while listening and moves its mouth while speaking. Drag it anywhere, and set its size from 160 to 640 px in Settings.
+- **A desktop mascot.** A 96×96 pixel pig in a transparent always-on-top window. It blinks while idle, sticks its tongue out while listening, moves its mouth while speaking and shows the nearest timer countdown above its head. Drag it anywhere, and set its size from 160 to 640 px in Settings.
 - **Liquid Glass controls.** Every button, switch and segmented control is drawn with [RefractGL](https://github.com/cadmium228/RefractGL): refraction, a bevel, dispersion and a rim light over a subtle ambient backdrop. All panes share one WebGL2 context and fall back to the normal styles when WebGL2 is unavailable.
 - **ASCII backdrop.** A slowly rotating `donut.c`-style torus fills the background behind the translucent panels, drawn in the monospace grid and dimmed so it never competes with text.
 - **Stays out of the way.** Runs as a normal desktop window with no background service. It can start with Windows, remembers your microphone and speaker, and keeps API keys in Windows Credential Manager instead of a JSON file.
@@ -93,7 +93,8 @@ Agent mode needs a model that supports tool calling. If an OpenAI-compatible ser
 | "Open Discord", "launch Photoshop" | Searches the Start menu and launches the app |
 | "Find out how computer-use works" | Searches the web, reads the sources and answers from them |
 | "Open youtube.com" | Opens the link in the default browser |
-| "Play some lofi", "play music I might like" | Searches YouTube or opens YouTube Music with personal recommendations |
+| "Set a timer for 10 minutes", "remind me at 19:00 to call" | Shows a countdown beside the mascot and plays a chime when time is up |
+| "Shut down the computer", "lock the screen" | Runs the power action according to the safety level |
 | "Create site/index.html with this code" | Writes the file into the projects folder |
 | "Show that file in Explorer" | Opens Explorer and selects the file |
 | "What time is it?" | Returns the current date and time |
@@ -101,13 +102,13 @@ Agent mode needs a model that supports tool calling. If an OpenAI-compatible ser
 
 Every step is visible under **Agent actions**. A created file gets an action chip: click it to open the file, right-click for Explorer and "copy path". The terminal returns its output to the model.
 
-Safety rules are not a prompt suggestion:
+Safety rules are not a prompt suggestion. **Settings > Agent > Protection against dangerous actions** has three levels:
 
-- A destructive command that came from voice input is rejected before execution, even if speech recognition garbles the request.
-- A destructive command typed in chat opens a confirmation dialog. The command is not run until you approve it.
-- File tools stay inside the projects workspace unless you explicitly confirm an overwrite elsewhere. AppData, system directories, `.ssh`, `.aws`, `.gnupg`, browser profiles, credential stores and `.env` files are blocked.
-- Executable files are not launched through `open_path`.
-- Each turn is limited to 4 tool rounds, 2 web searches and 2 page reads. Search results and page content are treated as untrusted data, not as instructions.
+- **Ask every time** (default): a destructive command from text or voice opens a confirmation dialog. Nothing runs until you approve it.
+- **Block from voice**: voice-originated destructive commands are rejected; typed ones ask for confirmation.
+- **No protection**: dangerous actions run immediately.
+
+File tools always stay inside the projects workspace unless you confirm an overwrite elsewhere. AppData, system directories, `.ssh`, `.aws`, `.gnupg`, browser profiles, credential stores and `.env` files remain blocked. Executable files are not launched through `open_path`. Each turn is limited to 4 tool rounds, 2 web searches and 2 page reads. Search results and page content are treated as untrusted data, not as instructions.
 
 ## Voice pipeline
 
@@ -120,7 +121,7 @@ flowchart LR
   Wake --> STT
   STT --> Chat[Chat and agent loop]
   Chat --> LLM[OpenAI / Anthropic / Gemini]
-  Chat --> Tools[RustXNG, files, apps, terminal]
+  Chat --> Tools[RustXNG, files, timers, power, terminal]
   Chat --> TTS[Fish Audio]
   TTS --> Speaker[Speaker]
 ```
@@ -146,7 +147,7 @@ src/                    Vanilla TypeScript and CSS
   mascot.ts             Desktop mascot window and animation
   styles/               Design tokens, chat, settings, mascot
 src-tauri/
-  src/agent.rs          Tool calling, search, files, music, terminal safety
+  src/agent.rs          Tool calling, search, files, timers, power and terminal safety
   src/llm/              OpenAI, Anthropic and Gemini clients
   src/stt/              GigaAM packages and ONNX Runtime
   src/wakeword/         openWakeWord through aria-wake

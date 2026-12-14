@@ -273,14 +273,28 @@ impl Default for ChatsSettings {
     }
 }
 
+/// Насколько строго агент спрашивает перед разрушительными действиями.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SafetyLevel {
+    /// Голосом запрещать опасные команды, текстом спрашивать (прежнее поведение).
+    Strict,
+    /// Спрашивать перед опасным действием в любом режиме.
+    #[default]
+    Confirm,
+    /// Выполнять сразу, без окна подтверждения.
+    Off,
+}
+
 /// Агентский режим: модель может вызывать инструменты на этом компьютере.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AgentSettings {
     pub enabled: bool,
     /// Разрешить выполнение команд в терминале. Опасные команды всё равно
-    /// требуют подтверждения, а голосом их запустить нельзя.
+    /// проходят через выбранный уровень защиты.
     pub terminal: bool,
+    pub safety: SafetyLevel,
 }
 
 impl Default for AgentSettings {
@@ -288,6 +302,7 @@ impl Default for AgentSettings {
         AgentSettings {
             enabled: false,
             terminal: true,
+            safety: SafetyLevel::Confirm,
         }
     }
 }
