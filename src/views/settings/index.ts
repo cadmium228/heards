@@ -54,9 +54,11 @@ export function createSettingsView(): HTMLElement {
   }
   const content = h("div", { class: "settings-content", attrs: { tabindex: "0", role: "region", "aria-label": "Параметры раздела" } });
 
+  const ascii = h("canvas", { class: "settings-ascii ascii-backdrop", attrs: { "aria-hidden": "true" } });
   const element = h(
     "section",
     { class: "settings-view", attrs: { "aria-label": "Настройки", hidden: "" } },
+    ascii,
     h(
       "header",
       { class: "settings-header" },

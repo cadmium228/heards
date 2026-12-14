@@ -86,29 +86,40 @@ export function startAsciiBackdrop(): void {
   if (started) {
     return;
   }
-  const canvas = document.getElementById("ascii-backdrop");
-  if (!(canvas instanceof HTMLCanvasElement)) {
-    return;
-  }
-  const context = canvas.getContext("2d");
-  if (!context) {
+  const canvases = Array.from(
+    document.querySelectorAll<HTMLCanvasElement>("canvas.ascii-backdrop"),
+  );
+  const layers = canvases
+    .map((canvas) => ({ canvas, context: canvas.getContext("2d") }))
+    .filter((item): item is { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } => item.context !== null);
+  if (layers.length === 0) {
     return;
   }
   started = true;
 
-  let width = 0;
-  let height = 0;
-  const resize = () => {
-    width = window.innerWidth;
-    height = window.innerHeight;
-    canvas.width = Math.max(1, width);
-    canvas.height = Math.max(1, height);
+  const draw = (time: number) => {
+    for (const layer of layers) {
+      if (!layer.canvas.isConnected || layer.canvas.getClientRects().length === 0) {
+        continue;
+      }
+      const width = Math.max(1, layer.canvas.clientWidth || window.innerWidth);
+      const height = Math.max(1, layer.canvas.clientHeight || window.innerHeight);
+      if (layer.canvas.width !== width || layer.canvas.height !== height) {
+        layer.canvas.width = width;
+        layer.canvas.height = height;
+      }
+      drawDonut(
+        layer.context,
+        width,
+        height,
+        0.95 + time * 0.0003,
+        0.2 + time * 0.00055,
+      );
+    }
   };
-  resize();
-  window.addEventListener("resize", resize);
 
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    drawDonut(context, width, height, 0.6, 0.9);
+    draw(0);
     return;
   }
 
@@ -119,7 +130,7 @@ export function startAsciiBackdrop(): void {
       return;
     }
     last = time;
-    drawDonut(context, width, height, 0.95 + time * 0.0003, 0.2 + time * 0.00055);
+    draw(time);
   };
   window.requestAnimationFrame(frame);
 }

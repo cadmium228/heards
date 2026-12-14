@@ -15,6 +15,23 @@
   display: none;
 }
 
+/* ASCII-донат внутри настроек: фон непрозрачный, поэтому рисуем поверх него. */
+.settings-ascii {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.settings-header,
+.settings-body {
+  position: relative;
+  z-index: 1;
+}
+
 .settings-header {
   display: flex;
   align-items: center;
