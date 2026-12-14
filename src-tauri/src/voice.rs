@@ -680,10 +680,7 @@ async fn handle_utterance(
             return;
         }
     };
-    log::info!(
-        "распознано за {:.2} с: {text}",
-        started.elapsed().as_secs_f64()
-    );
+    log::info!("распознано за {:.2} с", started.elapsed().as_secs_f64());
     let text = listener::strip_wake_word(text.trim(), if manual { "" } else { &config.wake_model });
     if text.is_empty() || (!manual && !listener::meaningful_command(&text)) {
         context.idle(manual);
@@ -695,12 +692,12 @@ async fn handle_utterance(
         return;
     };
     if !force_send && !config.auto_send {
-        log::info!("голос: «{text}» — в поле ввода");
+        log::info!("голос: в поле ввода");
         publish(&context.notifier, VoiceEvent::Compose { text });
         context.idle(manual);
         return;
     }
-    log::info!("голос: «{text}» — отправляю в чат");
+    log::info!("голос: отправляю в чат");
     let mut chat_id = match read_lock(&context.shared.target_chat)
         .clone()
         .or_else(|| state.settings().active_chat_id)

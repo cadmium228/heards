@@ -31,9 +31,12 @@ export async function openChat(chatId: string | null): Promise<void> {
   let chat: Chat | null = null;
   if (chatId) {
     try {
-      chat = mergeParked(await call<Chat>("chat_get", { chatId }));
+      chat = await call<Chat>("chat_get", { chatId });
     } catch (error) {
-      toastError(error);
+      if (ticket === navigation) {
+        toastError(error);
+      }
+      return;
     }
   }
   if (ticket !== navigation) {
@@ -41,7 +44,7 @@ export async function openChat(chatId: string | null): Promise<void> {
   }
   // Ответ, который модель пишет в прежнем чате, продолжаем собирать в стороне.
   park(store.get().chat);
-  store.patch({ chat, view: { name: "chat" } });
+  store.patch({ chat: chat && mergeParked(chat), view: { name: "chat" } });
   settings.setActiveChat(chat?.id ?? null);
   try {
     await call("chat_set_active", { chatId: chat?.id ?? null });
@@ -80,27 +83,30 @@ export async function refreshChats(): Promise<void> {
 }
 
 /** Новый чат. Если текущий ещё пустой, лишний не создаётся. */
-export async function createChat(): Promise<void> {
+export async function createChat(onCreated?: (id: string) => void): Promise<string | null> {
+  const ticket = ++navigation;
   const current = store.get().chat;
   if (current && current.messages.length === 0) {
     store.patch({ view: { name: "chat" } });
     document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
-    return;
+    return current.id;
   }
-  const ticket = ++navigation;
   try {
     const chat = await call<Chat>("chat_create");
-    if (ticket !== navigation) {
-      return;
+    if (ticket !== navigation || current?.id !== store.get().chat?.id) {
+      return null;
     }
     park(store.get().chat);
+    onCreated?.(chat.id);
     store.patch({ chat, view: { name: "chat" } });
     settings.setActiveChat(chat.id);
     // Голосовой конвейер должен сразу знать, куда отправлять следующую фразу.
     void call("chat_set_active", { chatId: chat.id }).catch(toastError);
     void refreshChats();
+    return chat.id;
   } catch (error) {
     toastError(error);
+    return null;
   }
 }
 
@@ -163,7 +169,7 @@ export async function clearAllChats(): Promise<void> {
 }
 
 /** Отправляет сообщение. `false` — не ушло, текст нужно оставить в поле. */
-export async function sendMessage(content: string, speak: boolean): Promise<boolean> {
+export async function sendMessage(content: string, speak: boolean, onCreated?: (id: string) => void): Promise<boolean> {
   const text = content.trim();
   if (!text) {
     return false;
@@ -172,19 +178,11 @@ export async function sendMessage(content: string, speak: boolean): Promise<bool
   const idleSeconds = store.get().settings?.chats?.newChatAfterSeconds ?? 0;
   const current = store.get().chat;
   const active = current?.messages.some((message) => message.role === "assistant" && message.status === "pending") ?? false;
-  if (current && idleSeconds > 0 && current.messages.length > 0 && !active) {
-    const lastAt = Math.max(current.updatedAt || 0, current.messages.at(-1)?.createdAt || 0);
-    if (Date.now() - lastAt >= idleSeconds * 1_000) {
-      await createChat();
-    }
-  }
-  let chatId = store.get().chat?.id ?? null;
-  if (!chatId) {
-    await createChat();
-    chatId = store.get().chat?.id ?? null;
-    if (!chatId) {
-      return false;
-    }
+  const lastAt = Math.max(current?.updatedAt || 0, current?.messages.at(-1)?.createdAt || 0);
+  const idle = current && idleSeconds > 0 && current.messages.length > 0 && !active && Date.now() - lastAt >= idleSeconds * 1_000;
+  const chatId = !current || idle ? await createChat(onCreated) : current.id;
+  if (!chatId || store.get().chat?.id !== chatId) {
+    return false;
   }
   try {
     const sent = await call<SentTurn>("chat_send", { chatId, content: text, speak });
@@ -201,18 +199,27 @@ export async function sendMessage(content: string, speak: boolean): Promise<bool
 }
 
 /** Заново отвечает на последний вопрос, заменяя прежний ответ. */
-export async function regenerate(chatId: string): Promise<void> {
+export async function regenerate(chatId: string, messageId: string): Promise<void> {
   try {
-    const assistant = await call<Message>("chat_regenerate", { chatId });
+    const assistant = await call<Message>("chat_regenerate", { chatId, messageId });
     store.patch((state) => {
       if (state.chat?.id !== chatId) {
         return {};
       }
       const messages = [...state.chat.messages];
-      while (messages.at(-1)?.role === "assistant") {
-        messages.pop();
+      const index = messages.findIndex((message) => message.id === messageId);
+      if (index === -1) {
+        return {};
       }
-      return { chat: { ...state.chat, messages: [...messages, assistant] } };
+      // Первые фрагменты нового ответа могут прийти раньше результата команды.
+      if (messages[index + 1]?.id === assistant.id) {
+        messages.splice(index, 1);
+      } else if (index === messages.length - 1) {
+        messages[index] = assistant;
+      } else {
+        return {};
+      }
+      return { chat: { ...state.chat, messages } };
     });
   } catch (error) {
     toastError(error);
@@ -269,12 +276,14 @@ export function pressVoice(): void {
 
 /* ---- Модели ---- */
 
-export async function refreshModels(): Promise<void> {
+export async function refreshModels(): Promise<boolean> {
   try {
     const [sttModels, wakeModels] = await Promise.all([call<ModelStatus[]>("stt_models"), call<WakeStatus[]>("wakeword_models")]);
     store.patch({ sttModels, wakeModels });
+    return true;
   } catch (error) {
     toastError(error);
+    return false;
   }
 }
 
@@ -306,8 +315,10 @@ export async function installModel(kind: ModelKind, id: string): Promise<void> {
   const state = store.get();
   const bytes = (kind === "stt" ? state.sttModels : state.wakeModels).find((model) => model.id === id)?.bytes;
   setDownload(id, 0, bytes || null, false);
+  let installed = false;
   try {
     await call(kind === "stt" ? "stt_install" : "wakeword_install", { id });
+    installed = true;
     if (kind === "wake" && !settings.get().voice.wakeWordModel) {
       settings.change((draft) => {
         draft.voice.wakeWordModel = id;
@@ -320,7 +331,10 @@ export async function installModel(kind: ModelKind, id: string): Promise<void> {
     }
   } finally {
     clearDownload(id);
-    await refreshModels();
+    const refreshed = await refreshModels();
+    if (installed && refreshed && kind === "stt") {
+      ensureModelSelection("stt");
+    }
   }
 }
 

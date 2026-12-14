@@ -6,24 +6,40 @@ import { icon, type IconName } from "../../lib/icons";
 import { call } from "../../lib/ipc";
 import { settings } from "../../lib/settingsDraft";
 import { store } from "../../lib/store";
-import type { Protocol, Provider, SecretStatus, Settings } from "../../lib/types";
-import { busy, button, comboField, heading, numberField, row, secretField, segmented, selectField, textField, toggleRow } from "../../ui/controls";
+import type { Provider, SecretStatus, Settings } from "../../lib/types";
+import { busy, button, comboField, heading, numberField, row, secretField, selectField, textField, toggleRow } from "../../ui/controls";
 import { confirmDialog, openDialog } from "../../ui/dialog";
 import { toast, toastError } from "../../ui/toast";
 import type { Section } from "./section";
 
-const PROTOCOLS = [
-  { value: "openai", label: "OpenAI-совместимый" },
-  { value: "anthropic", label: "Anthropic" },
-  { value: "gemini", label: "Gemini" },
+const ENDPOINTS = [
+  "/v1/chat/completions",
+  "/v1/responses",
+  "/v1/messages",
+  "/v1beta/models/{model}:generateContent",
 ];
 
-/** Адрес, который подставляется новому провайдеру и при смене протокола. */
-const DEFAULT_BASE: Record<Protocol, string> = {
-  openai: "https://api.openai.com/v1",
-  anthropic: "https://api.anthropic.com",
-  gemini: "https://generativelanguage.googleapis.com",
-};
+function endpointField(value: string, onInput?: (value: string) => void) {
+  const field = comboField({
+    label: "Эндпоинт",
+    value,
+    options: ENDPOINTS,
+    placeholder: ENDPOINTS[0],
+    listLabel: "Показать пути API",
+    onInput: (path) => {
+      validate(path);
+      onInput?.(path);
+    },
+  });
+  function validate(path: string) {
+    const valid = /^\/(?!\/)[^\s#\\]+$/.test(path.trim());
+    field.input.setAttribute("aria-invalid", String(!valid));
+    field.setHint(valid ? "Выберите путь или введите свой. Для нестандартных путей используется формат /chat/completions." : "Введите путь от / без имени сервера, например /v1/responses.", valid ? "hint" : "error");
+    return valid;
+  }
+  validate(value);
+  return { ...field, validate };
+}
 
 const NO_KEY: SecretStatus = { present: false, persisted: false };
 
@@ -139,27 +155,40 @@ function providerCard(section: Section): HTMLElement {
 
 async function addProvider(section: Section): Promise<void> {
   const name = textField({ label: "Название", placeholder: "Например, OpenRouter", autocomplete: "off" });
-  const protocol = segmented({ label: "Протокол", value: "openai", options: PROTOCOLS, onChange: () => undefined });
+  const base = textField({ label: "Base URL", placeholder: "https://api.example.com", autocomplete: "off", spellcheck: false });
+  const endpoint = endpointField(ENDPOINTS[0]);
   const dialog = openDialog({
     title: "Новый провайдер",
-    lead: "OpenAI, Anthropic, Gemini или любой совместимый сервер — локальный в том числе.",
-    content: h("div", { class: "dialog__body" }, name.root, protocol.root),
-    actions: [{ label: "Отмена", value: null }, { label: "Добавить", variant: "primary", value: "add" }],
+    content: h("div", { class: "dialog__body stack" }, name.root, base.root, endpoint.root),
+    actions: [{ label: "Отмена", value: null }, {
+      label: "Добавить", variant: "primary", close: false,
+      run: () => {
+        if (!/^https?:\/\/[^/\s]+/i.test(base.input.value.trim())) {
+          base.setHint("Укажите адрес сервера с https:// или http://.", "error");
+          base.input.focus();
+          return;
+        }
+        if (!endpoint.validate(endpoint.input.value)) {
+          endpoint.input.focus();
+          return;
+        }
+        dialog.close("add");
+      },
+    }],
   });
   if ((await dialog.closed) !== "add") {
     return;
   }
   const title = name.input.value.trim() || "Провайдер";
-  const kind = (protocol.input.value || "openai") as Protocol;
   section.change((draft) => {
     const provider: Provider = {
       id: crypto.randomUUID(),
       name: title,
-      protocol: kind,
-      baseUrl: DEFAULT_BASE[kind],
+      baseUrl: base.input.value.trim(),
+      endpoint: endpoint.input.value.trim(),
       models: [],
       customHeaders: [],
-      verifyTLS: true,
+      verifyTls: true,
     };
     draft.llm.providers.push(provider);
     draft.llm.activeProvider = provider.id;
@@ -207,31 +236,13 @@ function providerEditor(section: Section, provider: Provider): HTMLElement {
     onInput: (value) => patchActive(section, (target) => (target.name = value)),
   });
 
-  const protocol = segmented({
-    label: "Протокол",
-    value: provider.protocol,
-    options: PROTOCOLS,
-    onChange: (value) => {
-      const kind = value as Protocol;
-      section.change((draft) => {
-        const target = draft.llm.providers.find((item) => item.id === draft.llm.activeProvider);
-        if (!target) {
-          return;
-        }
-        // Стандартный адрес прежнего протокола меняем на стандартный адрес нового; свой не трогаем.
-        if (!target.baseUrl.trim() || Object.values(DEFAULT_BASE).includes(target.baseUrl)) {
-          target.baseUrl = DEFAULT_BASE[kind];
-        }
-        target.protocol = kind;
-      });
-    },
-  });
+  const endpoint = endpointField(provider.endpoint, (value) => patchActive(section, (target) => (target.endpoint = value)));
 
   const base = textField({
     label: "Base URL",
     value: provider.baseUrl,
-    placeholder: DEFAULT_BASE[provider.protocol],
-    hint: "Адрес API. OpenAI-совместимому адресу без /v1 оно добавится само.",
+    placeholder: "https://api.example.com",
+    hint: "Адрес сервера, включая префикс прокси, если он есть.",
     autocomplete: "off",
     spellcheck: false,
     onInput: (value) => patchActive(section, (target) => (target.baseUrl = value)),
@@ -323,8 +334,8 @@ function providerEditor(section: Section, provider: Provider): HTMLElement {
   const tls = toggleRow({
     title: "Проверять сертификат TLS",
     note: "Выключайте только для локального сервера с самоподписанным сертификатом.",
-    checked: provider.verifyTLS,
-    onChange: (checked) => patchActive(section, (target) => (target.verifyTLS = checked)),
+    checked: provider.verifyTls,
+    onChange: (checked) => patchActive(section, (target) => (target.verifyTls = checked)),
   });
 
   const remove = button("Удалить провайдера…", {
@@ -339,16 +350,17 @@ function providerEditor(section: Section, provider: Provider): HTMLElement {
     }
     name.set(target.name);
     base.set(target.baseUrl);
-    protocol.set(target.protocol);
-    tls.set(target.verifyTLS);
+    endpoint.set(target.endpoint);
+    endpoint.validate(target.endpoint);
+    tls.set(target.verifyTls);
   });
 
   return h(
     "div",
     { class: "stack" },
     name.root,
-    protocol.root,
     base.root,
+    endpoint.root,
     key.root,
     h("div", { class: "button-row" }, saveKey, removeKey),
     rememberToggle.root,

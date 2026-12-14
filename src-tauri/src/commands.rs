@@ -106,13 +106,6 @@ fn app_state(app: &AppHandle) -> Arc<AppState> {
     Arc::clone(app.state::<Arc<AppState>>().inner())
 }
 
-fn with_default_base(mut provider: Provider) -> Provider {
-    if provider.base_url.trim().is_empty() {
-        provider.base_url = provider.protocol.default_base_url().to_string();
-    }
-    provider
-}
-
 /// Ключ провайдера: явный (ещё не сохранён) или сохранённый.
 fn llm_key(state: &AppState, provider: &Provider, api_key: Option<String>) -> String {
     let supplied = api_key.unwrap_or_default();
@@ -290,7 +283,8 @@ pub(crate) async fn llm_fetch_models(
     api_key: Option<String>,
 ) -> CmdResult<Vec<String>> {
     let state = app_state(&app);
-    let provider = with_default_base(provider);
+    let mut provider = provider;
+    provider.normalize_endpoint();
     let key = llm_key(&state, &provider, api_key);
     let models = llm::list_models(&provider, &key)
         .await
@@ -328,7 +322,8 @@ pub(crate) async fn llm_test(
     model: String,
 ) -> CmdResult<LlmTest> {
     let state = app_state(&app);
-    let provider = with_default_base(provider);
+    let mut provider = provider;
+    provider.normalize_endpoint();
     let request = LlmRequest {
         api_key: llm_key(&state, &provider, api_key),
         provider,
@@ -917,8 +912,9 @@ pub(crate) fn chat_send(
 pub(crate) fn chat_regenerate(
     state: State<'_, Arc<AppState>>,
     chat_id: String,
+    message_id: String,
 ) -> CmdResult<Message> {
-    state.regenerate(&chat_id)
+    state.regenerate(&chat_id, &message_id)
 }
 
 #[tauri::command]

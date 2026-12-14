@@ -68,8 +68,9 @@ export function createComposer(): Composer {
 
   /* ---- Черновик: у каждого чата свой, переживает переключение ---- */
 
-  const drafts = new Map<string, string>();
+  const drafts = new Map<string | null, { text: string }>();
   let chatId = store.get().chat?.id ?? null;
+  let submitting = false;
 
   const resize = () => {
     input.style.height = "auto";
@@ -84,32 +85,47 @@ export function createComposer(): Composer {
   document.fonts?.ready.then(resize).catch(() => undefined);
 
   const sync = () => {
-    send.toggleAttribute("disabled", !input.value.trim());
+    send.toggleAttribute("disabled", submitting || !input.value.trim());
+  };
+
+  const saveDraft = () => {
+    drafts.set(chatId, { text: input.value });
+    resize();
+    sync();
   };
 
   const submit = async () => {
-    const text = input.value;
-    if (!text.trim()) {
+    const draft = drafts.get(chatId);
+    if (submitting || !draft?.text.trim()) {
       return;
     }
-    const sent = await sendMessage(text, store.get().replyVoice);
-    // Пока сообщение уходило, пользователь мог успеть напечатать следующее.
-    if (sent && input.value === text) {
-      input.value = "";
-      drafts.delete(chatId ?? "");
-      resize();
+    let target = chatId;
+    submitting = true;
+    sync();
+    try {
+      const sent = await sendMessage(draft.text, store.get().replyVoice, (id) => {
+        // До переключения переносим и правки, сделанные за время создания чата.
+        drafts.set(id, drafts.get(target) ?? draft);
+        drafts.delete(target);
+        target = id;
+      });
+      if (sent && drafts.get(target) === draft) {
+        drafts.delete(target);
+        if (chatId === target) {
+          input.value = "";
+          resize();
+        }
+      }
+    } finally {
+      submitting = false;
       sync();
+      if (chatId === target && store.get().view.name === "chat") {
+        input.focus();
+      }
     }
-    input.focus();
   };
 
-  input.addEventListener("input", () => {
-    if (chatId) {
-      drafts.set(chatId, input.value);
-    }
-    resize();
-    sync();
-  });
+  input.addEventListener("input", saveDraft);
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
@@ -125,11 +141,8 @@ export function createComposer(): Composer {
   store.watch(
     (state) => state.chat?.id ?? null,
     (id) => {
-      if (chatId) {
-        drafts.set(chatId, input.value);
-      }
       chatId = id;
-      input.value = id ? (drafts.get(id) ?? "") : "";
+      input.value = drafts.get(id)?.text ?? "";
       resize();
       sync();
       syncStreaming();
@@ -144,11 +157,7 @@ export function createComposer(): Composer {
       }
       const current = input.value.trimEnd();
       input.value = current ? `${current}\n${request.text}` : request.text;
-      if (chatId) {
-        drafts.set(chatId, input.value);
-      }
-      resize();
-      sync();
+      saveDraft();
       input.focus();
       input.setSelectionRange(input.value.length, input.value.length);
     },
@@ -294,11 +303,7 @@ export function createComposer(): Composer {
     },
     replaceDraft(text) {
       input.value = text;
-      if (chatId) {
-        drafts.set(chatId, text);
-      }
-      resize();
-      sync();
+      saveDraft();
       input.focus();
       input.setSelectionRange(text.length, text.length);
     },

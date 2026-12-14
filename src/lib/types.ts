@@ -1,7 +1,6 @@
 /** Отражение типов Rust-стороны (serde с camelCase). */
 
 export type Theme = "system" | "light" | "dark";
-export type Protocol = "openai" | "anthropic" | "gemini";
 
 export interface CustomHeader {
   key: string;
@@ -11,11 +10,11 @@ export interface CustomHeader {
 export interface Provider {
   id: string;
   name: string;
-  protocol: Protocol;
+  endpoint: string;
   baseUrl: string;
   models: string[];
   customHeaders: CustomHeader[];
-  verifyTLS: boolean;
+  verifyTls: boolean;
 }
 
 export interface LlmSettings {

@@ -39,6 +39,8 @@ pub enum Protocol {
     #[default]
     #[serde(rename = "openai")]
     OpenAi,
+    #[serde(rename = "responses")]
+    Responses,
     #[serde(rename = "anthropic")]
     Anthropic,
     #[serde(rename = "gemini")]
@@ -48,7 +50,7 @@ pub enum Protocol {
 impl Protocol {
     pub fn default_base_url(self) -> &'static str {
         match self {
-            Protocol::OpenAi => "https://api.openai.com/v1",
+            Protocol::OpenAi | Protocol::Responses => "https://api.openai.com/v1",
             Protocol::Anthropic => "https://api.anthropic.com",
             Protocol::Gemini => "https://generativelanguage.googleapis.com",
         }
@@ -71,8 +73,10 @@ pub struct Provider {
     pub name: String,
     pub protocol: Protocol,
     pub base_url: String,
+    pub endpoint: Option<String>,
     pub models: Vec<String>,
     pub custom_headers: Vec<CustomHeader>,
+    #[serde(alias = "verifyTLS")]
     pub verify_tls: bool,
 }
 
@@ -82,6 +86,7 @@ impl Default for Provider {
             id: new_id(),
             name: String::new(),
             protocol: Protocol::OpenAi,
+            endpoint: None,
             base_url: String::new(),
             models: Vec::new(),
             custom_headers: Vec::new(),
@@ -415,7 +420,7 @@ impl Settings {
         llm.model = llm.model.trim().to_string();
         for provider in &mut llm.providers {
             provider.name = provider.name.trim().to_string();
-            provider.base_url = provider.base_url.trim().trim_end_matches('/').to_string();
+            provider.normalize_endpoint();
             // Провайдер без названия не выбрасывается: его ключ хранится под этим идентификатором.
             if provider.name.is_empty() {
                 provider.name = "Провайдер".to_string();

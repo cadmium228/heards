@@ -32,16 +32,6 @@ pub fn api_root(base_url: &str) -> String {
     }
 }
 
-fn action_url(base_url: &str, model: &str, action: &str, query: &str) -> String {
-    format!(
-        "{}/models/{}:{}{}",
-        api_root(base_url),
-        model.trim(),
-        action,
-        query
-    )
-}
-
 fn content_of(message: &super::ChatMessage) -> Option<(String, Vec<Value>)> {
     match message.role {
         Role::Assistant => {
@@ -139,7 +129,18 @@ async fn send(
     action: &str,
     query: &str,
 ) -> Result<reqwest::Response, LlmError> {
-    let url = action_url(&request.provider.base_url, &request.model, action, query);
+    let template = super::endpoint_url(&request.provider)?;
+    let (path, extra) = split_query(&template);
+    let path = path.trim_end_matches('/').rsplit_once(':').map(|(path, _)| path).unwrap_or(path);
+    let mut url = format!("{}:{action}", path.replace("{model}", request.model.trim()));
+    if !extra.is_empty() {
+        url.push('?');
+        url.push_str(extra);
+    }
+    if !query.is_empty() {
+        url.push(if extra.is_empty() { '?' } else { '&' });
+        url.push_str(query.trim_start_matches('?'));
+    }
     let mut builder = http.client.post(url).json(&request_body(request));
     if !http.api_key.is_empty() {
         builder = builder.header("x-goog-api-key", http.api_key);
@@ -305,7 +306,8 @@ pub(crate) async fn list_models(
     let mut models = Vec::new();
     let mut page_token: Option<String> = None;
     for _ in 0..20 {
-        let mut url = format!("{}/models?pageSize=1000", api_root(&provider.base_url));
+        let mut url = super::models_url(provider)?;
+        url.push_str(if url.contains('?') { "&pageSize=1000" } else { "?pageSize=1000" });
         if let Some(token) = &page_token {
             url.push_str("&pageToken=");
             url.push_str(token);

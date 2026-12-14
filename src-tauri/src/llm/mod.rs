@@ -1,6 +1,8 @@
-//! Клиент LLM: три протокола (OpenAI-compatible, Anthropic Messages,
-//! Google Gemini) с потоковым выводом текста и рассуждений.
+//! Потоковые и обычные ответы моделей. Формат запроса определяется по пути API.
 
+mod endpoint;
+mod responses;
+use endpoint::{endpoint_url, models_url};
 pub mod anthropic;
 pub mod gemini;
 pub mod openai;
@@ -325,6 +327,9 @@ pub async fn complete(
             Protocol::OpenAi => {
                 reply.tool_calls = openai::complete(&http, request, cancel, &mut forward).await?
             }
+            Protocol::Responses => {
+                reply.tool_calls = responses::complete(&http, request, cancel, &mut forward).await?
+            }
             Protocol::Anthropic => {
                 reply.tool_calls = anthropic::complete(&http, request, cancel, &mut forward).await?
             }
@@ -345,7 +350,7 @@ pub async fn list_models(provider: &Provider, api_key: &str) -> Result<Vec<Strin
         api_key: api_key.trim(),
     };
     let mut models = match provider.protocol {
-        Protocol::OpenAi => openai::list_models(&http, provider).await?,
+        Protocol::OpenAi | Protocol::Responses => openai::list_models(&http, provider).await?,
         Protocol::Anthropic => anthropic::list_models(&http, provider).await?,
         Protocol::Gemini => gemini::list_models(&http, provider).await?,
     };

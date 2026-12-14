@@ -43,6 +43,7 @@ pub fn endpoints(base_url: &str) -> (String, String) {
     )
 }
 
+#[cfg(test)]
 fn clean(url: &str) -> String {
     url.trim_end_matches('?').to_string()
 }
@@ -155,8 +156,8 @@ async fn send(
     request: &LlmRequest,
     body: &Value,
 ) -> Result<reqwest::Response, LlmError> {
-    let (chat_url, _) = endpoints(&request.provider.base_url);
-    let mut builder = http.client.post(clean(&chat_url)).json(body);
+    let chat_url = super::endpoint_url(&request.provider)?;
+    let mut builder = http.client.post(chat_url).json(body);
     if !http.api_key.is_empty() {
         builder = builder.bearer_auth(http.api_key);
     }
@@ -386,8 +387,8 @@ pub(crate) async fn list_models(
     http: &Http<'_>,
     provider: &super::Provider,
 ) -> Result<Vec<String>, LlmError> {
-    let (_, models_url) = endpoints(&provider.base_url);
-    let mut builder = http.client.get(clean(&models_url));
+    let models_url = super::models_url(provider)?;
+    let mut builder = http.client.get(models_url);
     if !http.api_key.is_empty() {
         builder = builder.bearer_auth(http.api_key);
     }

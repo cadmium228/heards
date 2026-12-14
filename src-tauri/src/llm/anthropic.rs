@@ -146,6 +146,7 @@ fn request_body(request: &LlmRequest) -> Value {
     body
 }
 
+#[cfg(test)]
 fn clean(url: &str) -> String {
     url.trim_end_matches('?').to_string()
 }
@@ -422,10 +423,10 @@ pub(crate) async fn complete(
     cancel: &CancelFlag,
     on_item: &mut (dyn FnMut(StreamItem) + Send),
 ) -> Result<Vec<ToolCall>, LlmError> {
-    let (messages_url, _) = endpoints(&request.provider.base_url);
+    let messages_url = super::endpoint_url(&request.provider)?;
     let response = authorize(
         http.client
-            .post(clean(&messages_url))
+            .post(messages_url)
             .json(&request_body(request)),
         http,
         &request.provider,
@@ -447,13 +448,13 @@ pub(crate) async fn list_models(
     http: &Http<'_>,
     provider: &super::Provider,
 ) -> Result<Vec<String>, LlmError> {
-    let (_, models_url) = endpoints(&provider.base_url);
+    let models_url = super::models_url(provider)?;
     let mut models = Vec::new();
     let mut after_id: Option<String> = None;
     // Список постраничный: идём, пока сервер сообщает has_more.
     for _ in 0..20 {
-        let mut url = clean(&models_url);
-        url.push_str("?limit=1000");
+        let mut url = models_url.clone();
+        url.push_str(if url.contains('?') { "&limit=1000" } else { "?limit=1000" });
         if let Some(id) = &after_id {
             url.push_str("&after_id=");
             url.push_str(id);

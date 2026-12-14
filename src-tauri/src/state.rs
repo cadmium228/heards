@@ -473,15 +473,13 @@ impl AppState {
             .provider()
             .cloned()
             .ok_or("Провайдер не выбран. Добавьте его в настройках.")?;
-        if provider.base_url.trim().is_empty() {
-            provider.base_url = provider.protocol.default_base_url().to_string();
-        }
+        provider.normalize_endpoint();
         let api_key = self
             .secrets
             .get(&SecretKind::Llm(provider.id.clone()))
             .unwrap_or_default();
         if api_key.is_empty()
-            && !matches!(provider.protocol, Protocol::OpenAi if is_local_base(&provider.base_url))
+            && !matches!(provider.protocol, Protocol::OpenAi | Protocol::Responses if is_local_base(&provider.base_url))
         {
             return Err(format!(
                 "У провайдера «{}» нет API-ключа. Добавьте его в настройках.",
@@ -936,10 +934,14 @@ impl AppState {
 
     /// Заново отвечает на последнее сообщение пользователя. Прежние ответы
     /// на него (в том числе оборванные и с ошибкой) заменяются новым.
-    pub fn regenerate(self: &Arc<Self>, chat_id: &str) -> Result<Message, String> {
-        self.cancel_run(chat_id);
+    pub fn regenerate(
+        self: &Arc<Self>,
+        chat_id: &str,
+        message_id: &str,
+    ) -> Result<Message, String> {
         let settings = self.settings();
         let mut chat = self.chats.get(chat_id).ok_or("Чат не найден.")?;
+        check_retry_target(&chat, message_id)?;
         while chat
             .messages
             .last()
@@ -958,15 +960,6 @@ impl AppState {
         }
         let assistant = Message::new("assistant", String::new(), MessageStatus::Pending);
         let assistant_id = assistant.id.clone();
-        let keep: Vec<String> = chat
-            .messages
-            .iter()
-            .map(|message| message.id.clone())
-            .collect();
-        self.chats.update(chat_id, |stored| {
-            stored.messages.retain(|message| keep.contains(&message.id));
-            stored.messages.push(assistant);
-        })?;
         let untitled = chat.title == DEFAULT_TITLE;
         let voice_origin = chat
             .messages
@@ -984,6 +977,13 @@ impl AppState {
         if settings.agent.enabled {
             crate::agent::augment(&mut request);
         }
+        self.chats.update(chat_id, |stored| {
+            check_retry_target(stored, message_id)?;
+            stored.messages.truncate(chat.messages.len());
+            stored.messages.push(assistant.clone());
+            Ok::<_, String>(())
+        })??;
+        self.stop_speech();
         self.spawn_turn(
             chat_id.to_string(),
             request,
@@ -992,10 +992,7 @@ impl AppState {
             untitled,
             voice_origin,
         );
-        self.chats
-            .get(chat_id)
-            .and_then(|chat| chat.messages.last().cloned())
-            .ok_or_else(|| "Чат не найден.".to_string())
+        Ok(assistant)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1433,6 +1430,18 @@ impl Drop for AppState {
     }
 }
 
+fn check_retry_target(chat: &Chat, message_id: &str) -> Result<(), String> {
+    if chat.messages.last().is_some_and(|message| {
+        message.role == "assistant"
+            && message.id == message_id
+            && message.status != MessageStatus::Pending
+    }) {
+        Ok(())
+    } else {
+        Err("Можно повторить только последний завершённый ответ.".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1450,6 +1459,23 @@ mod tests {
                 .map(|(role, text)| Message::new(role, *text, MessageStatus::Done))
                 .collect(),
         }
+    }
+
+    #[test]
+    fn retry_only_replaces_the_last_finished_reply() {
+        let mut chat = chat_with(&[
+            ("user", "a"),
+            ("assistant", "b"),
+            ("user", "c"),
+            ("assistant", "d"),
+        ]);
+        let id = chat.messages[3].id.clone();
+        assert!(check_retry_target(&chat, &chat.messages[1].id).is_err());
+        assert!(check_retry_target(&chat, &id).is_ok());
+        chat.messages[3].status = MessageStatus::Pending;
+        assert!(check_retry_target(&chat, &id).is_err());
+        chat.messages.pop();
+        assert!(check_retry_target(&chat, &chat.messages[2].id).is_err());
     }
 
     #[test]

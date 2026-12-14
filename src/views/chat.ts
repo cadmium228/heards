@@ -425,7 +425,9 @@ export function createChatView(composer: Composer): HTMLElement {
     }
 
     const noteKind = failed ? "error" : stopped ? "info" : "";
-    if (noteKind && (!entry.note || entry.note.dataset.kind !== noteKind || entry.note.dataset.text !== next.error)) {
+    const latest = next.id === paintOf.lastAssistantId;
+    const noteText = next.error ?? "";
+    if (noteKind && (!entry.note || entry.note.dataset.kind !== noteKind || entry.note.dataset.text !== noteText || entry.note.dataset.latest !== String(latest))) {
       entry.note?.remove();
       const chatId = store.get().chat?.id;
       const retry = h(
@@ -436,7 +438,7 @@ export function createChatView(composer: Composer): HTMLElement {
           on: {
             click: () => {
               if (chatId) {
-                void regenerate(chatId);
+                void regenerate(chatId, next.id);
               }
             },
           },
@@ -445,10 +447,10 @@ export function createChatView(composer: Composer): HTMLElement {
       );
       entry.note = h(
         "div",
-        { class: `status-line status-line--${noteKind}`, dataset: { kind: noteKind, text: next.error ?? "" } },
+        { class: `status-line status-line--${noteKind}`, dataset: { kind: noteKind, text: noteText, latest: String(latest) } },
         icon(failed ? "circle-alert" : "info"),
         h("span", { class: "status-line__text", text: failed ? next.error || "Модель не ответила." : "Ответ остановлен." }),
-        retry,
+        latest ? retry : null,
       );
       entry.root.append(entry.note);
     } else if (!noteKind && entry.note) {
@@ -456,12 +458,12 @@ export function createChatView(composer: Composer): HTMLElement {
       entry.note = null;
     }
 
-    const footKey = `${next.status}|${next.id === paintOf.lastAssistantId}|${next.id === paintOf.speakingId}|${next.spoken}`;
+    const footKey = `${next.status}|${latest}|${next.id === paintOf.speakingId}|${next.spoken}`;
     if (entry.footKey !== footKey) {
       entry.footKey = footKey;
       entry.foot?.remove();
       entry.foot = null;
-      if (next.status === "pending" || failed) {
+      if (next.status === "pending" || failed || !next.content.trim()) {
         return;
       }
       const chatId = store.get().chat?.id;
@@ -484,7 +486,7 @@ export function createChatView(composer: Composer): HTMLElement {
         },
       }, icon(speaking ? "square" : "volume-2"));
       const regenerateButton = actionButton("Ответить заново", "refresh-cw", () => {
-        void regenerate(chatId);
+        void regenerate(chatId, next.id);
       });
       const save = actionButton("Сохранить как аудио", "download", () => {
         call<string | null>("tts_save_audio", { chatId, messageId: next.id })
@@ -515,7 +517,7 @@ export function createChatView(composer: Composer): HTMLElement {
         "div",
         { class: "msg__foot" },
         meta.childElementCount > 0 ? meta : null,
-        h("div", { class: "msg__actions" }, copy, voice, stopped || next.id === paintOf.lastAssistantId ? regenerateButton : null, save),
+        h("div", { class: "msg__actions" }, copy, voice, latest && !stopped ? regenerateButton : null, save),
       );
       entry.root.append(entry.foot);
     }
@@ -531,6 +533,7 @@ export function createChatView(composer: Composer): HTMLElement {
   });
 
   let lastChatId: string | null = null;
+  let painted: Paint = { lastAssistantId: null, speakingId: null };
 
   const render = () => {
     const state = store.get();
@@ -539,7 +542,7 @@ export function createChatView(composer: Composer): HTMLElement {
     caption.textContent = settings?.llm.model ? `Модель: ${settings.llm.model}` : "Модель не выбрана";
 
     const paintOf: Paint = {
-      lastAssistantId: chat?.messages.filter((message: Message) => message.role === "assistant").at(-1)?.id ?? null,
+      lastAssistantId: chat?.messages.at(-1)?.role === "assistant" ? chat.messages.at(-1)!.id : null,
       speakingId,
     };
 
@@ -574,6 +577,10 @@ export function createChatView(composer: Composer): HTMLElement {
     welcome.hidden = !empty;
     renderChecklist(checklist, empty);
     if (empty) {
+      for (const entry of entries.values()) {
+        entry.root.remove();
+      }
+      entries.clear();
       return;
     }
 
@@ -585,6 +592,7 @@ export function createChatView(composer: Composer): HTMLElement {
       }
     }
     let changed = false;
+    let previous: HTMLElement = noChat;
     for (const message of chat.messages) {
       let entry = entries.get(message.id);
       if (!entry || entry.message.role !== message.role) {
@@ -604,12 +612,19 @@ export function createChatView(composer: Composer): HTMLElement {
         entries.set(message.id, entry);
         changed = true;
       }
-      if (entry.message !== message) {
-        changed = true;
+      const actionsChanged = (message.id === painted.lastAssistantId) !== (message.id === paintOf.lastAssistantId)
+        || (message.id === painted.speakingId) !== (message.id === paintOf.speakingId);
+      if (entry.message !== message || actionsChanged) {
+        changed ||= entry.message !== message;
+        paint(entry, message, paintOf);
       }
-      paint(entry, message, paintOf);
-      column.append(entry.root);
+      // Перемещение существующего узла пересоздаёт его стеклянные панели.
+      if (previous.nextElementSibling !== entry.root) {
+        previous.after(entry.root);
+      }
+      previous = entry.root;
     }
+    painted = paintOf;
     if (stick && changed) {
       scroller.scrollTop = scroller.scrollHeight;
     }
@@ -619,6 +634,16 @@ export function createChatView(composer: Composer): HTMLElement {
   const scheduleRender = () => schedule(render);
   store.watch((state) => state.chat, scheduleRender);
   store.watch((state) => state.settings?.llm.model ?? "", scheduleRender);
+  const updateChecklist = () => {
+    if (store.get().chat?.messages.length === 0) {
+      scheduleRender();
+    }
+  };
+  store.watch((state) => state.sttModels, updateChecklist);
+  store.watch((state) => state.settings?.llm.providers.length, updateChecklist);
+  store.watch((state) => state.settings?.tts.enabled, updateChecklist);
+  store.watch((state) => state.settings?.tts.voiceId, updateChecklist);
+  store.watch((state) => state.secrets.fish?.present, updateChecklist);
   store.watch(
     (state) => state.voice.state,
     (voice) => {

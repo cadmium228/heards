@@ -15,6 +15,24 @@ function darkTheme(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+// Поворот меняется каждый кадр, координаты точек на кольце — нет.
+function makeRing(): Float64Array {
+  const points: number[] = [];
+  for (let theta = 0; theta < Math.PI * 2; theta += 0.09) {
+    const ct = Math.cos(theta);
+    const st = Math.sin(theta);
+    for (let phi = 0; phi < Math.PI * 2; phi += 0.025) {
+      const r = 2 + Math.cos(phi);
+      points.push(r * ct, r * st, Math.sin(phi));
+    }
+  }
+  return Float64Array.from(points);
+}
+
+let ring: Float64Array | undefined;
+let field: string[] = [];
+let depth = new Float32Array(0);
+
 function drawDonut(
   context: CanvasRenderingContext2D,
   width: number,
@@ -26,44 +44,41 @@ function drawDonut(
   const rows = Math.max(20, Math.floor(height / 14));
   const cellWidth = width / columns;
   const cellHeight = height / rows;
-  const field = new Array<string>(columns * rows).fill(" ");
-  const depth = new Float32Array(columns * rows);
-  depth.fill(-1);
-  const radius = 1;
-  const ring = 2;
+  const points = ring ??= makeRing();
+  const size = columns * rows;
+  if (depth.length < size) {
+    field = new Array<string>(size);
+    depth = new Float32Array(size);
+  }
+  field.fill(" ", 0, size);
+  depth.fill(-1, 0, size);
   const scale = Math.min(columns * 0.62, rows * 1.55);
   const sinX = Math.sin(angleX);
   const cosX = Math.cos(angleX);
   const sinY = Math.sin(angleY);
   const cosY = Math.cos(angleY);
 
-  for (let theta = 0; theta < Math.PI * 2; theta += 0.09) {
-    const ct = Math.cos(theta);
-    const st = Math.sin(theta);
-    for (let phi = 0; phi < Math.PI * 2; phi += 0.025) {
-      const cp = Math.cos(phi);
-      const sp = Math.sin(phi);
-      const x = (ring + radius * cp) * ct;
-      const y = (ring + radius * cp) * st;
-      const z = radius * sp;
-      const y1 = y * cosX - z * sinX;
-      const z1 = y * sinX + z * cosX;
-      const x1 = x * cosY + z1 * sinY;
-      const z2 = -x * sinY + z1 * cosY;
-      const ooz = 1 / (z2 + 6);
-      const px = Math.floor(columns / 2 + scale * x1 * ooz);
-      const py = Math.floor(rows / 2 - scale * y1 * ooz * 0.52);
-      if (px < 0 || px >= columns || py < 0 || py >= rows) {
-        continue;
-      }
-      const index = px + py * columns;
-      if (ooz <= depth[index]) {
-        continue;
-      }
-      depth[index] = ooz;
-      const light = Math.max(0, Math.min(1, (3.4 - z2) / 6.8 + 0.12));
-      field[index] = CHARS[Math.floor(light * (CHARS.length - 1))];
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i];
+    const y = points[i + 1];
+    const z = points[i + 2];
+    const y1 = y * cosX - z * sinX;
+    const z1 = y * sinX + z * cosX;
+    const x1 = x * cosY + z1 * sinY;
+    const z2 = -x * sinY + z1 * cosY;
+    const ooz = 1 / (z2 + 6);
+    const px = Math.floor(columns / 2 + scale * x1 * ooz);
+    const py = Math.floor(rows / 2 - scale * y1 * ooz * 0.52);
+    if (px < 0 || px >= columns || py < 0 || py >= rows) {
+      continue;
     }
+    const index = px + py * columns;
+    if (ooz <= depth[index]) {
+      continue;
+    }
+    depth[index] = ooz;
+    const light = Math.max(0, Math.min(1, (3.4 - z2) / 6.8 + 0.12));
+    field[index] = CHARS[Math.floor(light * (CHARS.length - 1))];
   }
 
   context.clearRect(0, 0, width, height);
