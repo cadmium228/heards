@@ -563,6 +563,11 @@ html[data-input="keyboard"] .field:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* Пустая подсказка не должна оставлять дырку под полем и переключателем. */
+.field-hint:empty {
+  display: none;
+}
+
 .field-hint--error {
   color: var(--danger);
 }
@@ -681,7 +686,7 @@ html[data-input="keyboard"] .field:focus-visible {
   background: var(--fill-2);
 }
 
-.switch-track.rgl-host {
+.switch-track.lg-host {
   background: transparent;
 }
 
@@ -855,6 +860,7 @@ dialog.dialog {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-modal);
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 

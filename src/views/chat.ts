@@ -9,7 +9,6 @@ import { renderInto } from "../lib/markdown";
 import { settings } from "../lib/settingsDraft";
 import { store } from "../lib/store";
 import type { Message } from "../lib/types";
-import { openMenu } from "../ui/menu";
 import { toast, toastError } from "../ui/toast";
 import type { Composer } from "./composer";
 
@@ -98,36 +97,6 @@ export function createChatView(composer: Composer): HTMLElement {
     voiceToggle.dataset.tip = on ? "Озвучивать ответы: включено" : "Озвучивать ответы голосом";
     setIcon(voiceToggle, on ? "volume-2" : "volume-x");
   };
-  const agentToggle = h("button", {
-    class: "icon-btn agent-toggle",
-    attrs: { type: "button", "aria-pressed": "false" },
-    on: {
-      click: () => {
-        const next = !(store.get().settings?.agent.enabled ?? false);
-        settings.change((draft) => {
-          draft.agent.enabled = next;
-        });
-        // Следующая фраза уже должна уйти в бэкенд с новым режимом.
-        void settings.flush();
-        toast(
-          next
-            ? "Агент включён: модель может выполнять действия на компьютере."
-            : "Агент выключен: обычный чат.",
-          "info",
-          5000,
-        );
-      },
-    },
-  }, icon("sparkles"));
-  const syncAgentToggle = (on: boolean) => {
-    agentToggle.setAttribute("aria-pressed", String(on));
-    agentToggle.setAttribute("aria-label", on ? "Выключить агентский режим" : "Включить агентский режим");
-    agentToggle.dataset.tip = on ? "Агент: включён" : "Агент: выключен";
-  };
-  store.watch(
-    (state) => state.settings?.agent.enabled ?? false,
-    syncAgentToggle,
-  );
   store.watch(
     (state) => state.replyVoice,
     (on) => syncVoiceToggle(on),
@@ -149,7 +118,7 @@ export function createChatView(composer: Composer): HTMLElement {
     "header",
     { class: "chat-header" },
     h("div", { class: "chat-header__heading" }, titleButton, caption),
-    h("div", { class: "chat-header__actions" }, agentToggle, voiceToggle),
+    h("div", { class: "chat-header__actions" }, voiceToggle),
   );
 
   /* ---- Пустые состояния ---- */
@@ -222,53 +191,6 @@ export function createChatView(composer: Composer): HTMLElement {
     }, icon(iconName));
     return button;
   };
-
-  const fileName = (path: string): string => path.split(/[\\/]/).pop() || path;
-
-  const artifactMenu = (anchor: HTMLElement, path: string): void => {
-    openMenu(anchor, [
-      {
-        label: "Открыть",
-        iconName: "external-link",
-        onSelect: () => call("open_path", { path }).catch(toastError),
-      },
-      {
-        label: "Показать в проводнике",
-        iconName: "folder-open",
-        onSelect: () => call("reveal_path", { path }).catch(toastError),
-      },
-      {
-        label: "Скопировать путь",
-        iconName: "copy",
-        onSelect: () => {
-          void copyText(path).then((copied) => {
-            if (copied) {
-              toast("Путь скопирован.", "success", 2000);
-            }
-          });
-        },
-      },
-    ]);
-  };
-
-  const artifactButton = (path: string): HTMLButtonElement =>
-    h(
-      "button",
-      {
-        class: "msg__tool-file",
-        attrs: { type: "button", "data-tip": "Открыть · ПКМ — показать в проводнике" },
-        on: {
-          click: () => call("open_path", { path }).catch(toastError),
-          contextmenu: (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            artifactMenu(event.currentTarget as HTMLElement, path);
-          },
-        },
-      },
-      icon("file-text"),
-      h("span", { text: fileName(path) }),
-    );
 
   const copyMessage = (button: HTMLButtonElement, message: Message) => {
     void copyText(message.content).then((copied) => {
@@ -356,7 +278,7 @@ export function createChatView(composer: Composer): HTMLElement {
     const failed = next.status === "error";
     const stopped = next.status === "cancelled";
 
-    // Действия агента: что вызвали и чем закончилось. Живут прямо в сообщении.
+    // Шаги поиска в интернете: что искали и чем закончилось. Живут прямо в сообщении.
     if (next.tools.length > 0) {
       const key = next.tools
         .map((tool) => `${tool.id}|${tool.status}|${tool.summary}`)
@@ -366,7 +288,7 @@ export function createChatView(composer: Composer): HTMLElement {
         const details = h(
           "details",
           { class: "msg__tools", attrs: { open: "" } },
-          h("summary", {}, icon("sparkles", "icon"), h("span", { text: "Действия агента" })),
+          h("summary", {}, icon("globe", "icon"), h("span", { text: "Поиск в интернете" })),
           list,
         );
         entry.tools = details;
@@ -386,18 +308,7 @@ export function createChatView(composer: Composer): HTMLElement {
             const [name, iconClass] = icons[tool.status] ?? icons.ok;
             return h(
               "li",
-              {
-                class: "msg__tool",
-                dataset: { state: tool.status },
-                on: tool.path
-                  ? {
-                      contextmenu: (event) => {
-                        event.preventDefault();
-                        artifactMenu(event.currentTarget as HTMLElement, tool.path);
-                      },
-                    }
-                  : undefined,
-              },
+              { class: "msg__tool", dataset: { state: tool.status } },
               icon(name, iconClass),
               h(
                 "div",
@@ -406,7 +317,6 @@ export function createChatView(composer: Composer): HTMLElement {
                 tool.summary && tool.summary !== tool.title
                   ? h("span", { class: "msg__tool-summary", text: tool.summary })
                   : null,
-                tool.path ? artifactButton(tool.path) : null,
               ),
             );
           }),
@@ -558,8 +468,10 @@ export function createChatView(composer: Composer): HTMLElement {
       scroller.classList.add("is-empty");
       return;
     }
+    const empty = chat.messages.length === 0;
     noChat.hidden = true;
-    scroller.classList.remove("is-empty");
+    // Пустой чат центрирует приветствие так же, как экран без чата.
+    scroller.classList.toggle("is-empty", empty);
     titleButton.disabled = false;
     titleButton.textContent = chat.title;
 
@@ -573,7 +485,6 @@ export function createChatView(composer: Composer): HTMLElement {
       stick = true;
     }
 
-    const empty = chat.messages.length === 0;
     welcome.hidden = !empty;
     renderChecklist(checklist, empty);
     if (empty) {

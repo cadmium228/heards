@@ -51,7 +51,24 @@
   padding: var(--space-3) var(--space-2);
   background: color-mix(in srgb, var(--bg-2) 85%, transparent);
   border-inline-end: 1px solid var(--hairline);
-  overflow: hidden;
+  /* Подсказки кнопок выходят за край панели и не должны обрезаться. */
+  overflow: visible;
+}
+
+/* Подсказка внизу панели раскрывается вверх, а не за нижний край окна. */
+.sidebar__foot [data-tip]::after {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 0.4rem);
+}
+
+/* В свёрнутой панели подсказки уходят вправо от значка. */
+.sidebar[data-collapsed="true"] [data-tip]::after {
+  inset-block-start: 50%;
+  inset-block-end: auto;
+  inset-inline-start: calc(100% + 0.5rem);
+  inset-inline-end: auto;
+  translate: 0 -50%;
+  text-align: start;
 }
 
 /* Ручка изменения ширины: узкая полоса у правого края, не мешает кликам. */
@@ -143,7 +160,7 @@
   flex-direction: column;
   gap: 1px;
   min-inline-size: 0;
-  padding: 0.55rem 2rem 0.55rem 0.75rem;
+  padding: 0.55rem 2.7rem 0.55rem 0.75rem;
   border: 0;
   border-radius: var(--radius-field);
   background: none;
@@ -261,40 +278,6 @@
 .sidebar[data-collapsed="true"] .sidebar__settings {
   background: var(--fill);
   color: var(--ink-2);
-}
-
-/* ---- Сработавший таймер ---- */
-
-.alarm-bar {
-  position: fixed;
-  inset-block-start: var(--space-3);
-  left: 50%;
-  z-index: var(--z-toast);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  max-inline-size: calc(100vw - 2rem);
-  padding: 0.4rem 0.5rem 0.4rem 1rem;
-  border: 1px solid rgb(255 255 255 / .18);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  box-shadow: var(--shadow-float);
-  translate: -50% 0;
-}
-
-.alarm-bar__title {
-  color: var(--accent-text);
-  font-size: var(--text-caption);
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.alarm-bar__text {
-  min-inline-size: 0;
-  overflow: hidden;
-  font-size: var(--text-callout);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* ---- Всплывающее меню ---- */

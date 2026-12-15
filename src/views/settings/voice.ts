@@ -7,8 +7,8 @@ import { icon } from "../../lib/icons";
 import { call } from "../../lib/ipc";
 import { settings } from "../../lib/settingsDraft";
 import { store } from "../../lib/store";
-import type { DeviceInfo } from "../../lib/types";
-import { busy, button, heading, rangeField, row, selectField, textField, toggleRow } from "../../ui/controls";
+import type { DeviceInfo, HotkeyMode } from "../../lib/types";
+import { busy, button, heading, rangeField, row, segmented, selectField, textField, toggleRow } from "../../ui/controls";
 import { toast, toastError } from "../../ui/toast";
 import { createModelCard, type ModelCard } from "./modelCard";
 import type { Section } from "./section";
@@ -298,7 +298,7 @@ function behaviourCard(section: Section): HTMLElement {
   });
   const bargeIn = toggleRow({
     title: "Прерывать ответ голосом",
-    note: "Новая фраза с wake word останавливает ответ модели и озвучивание.",
+    note: "Новая фраза с wake word или в режиме «Нажать» останавливает ответ модели и озвучивание.",
     checked: start.bargeIn,
     onChange: (checked) =>
       section.change((draft) => {
@@ -388,12 +388,35 @@ function behaviourCard(section: Section): HTMLElement {
     });
   });
 
+  const modeHint = (mode: HotkeyMode): string =>
+    mode === "toggle"
+      ? "Одно нажатие включает постоянное прослушивание: ассистент отвечает и продолжает слушать, можно перебивать. Ещё нажатие — выключить. Шумовые обрывки распознавания отбрасываются, новый чат по таймауту не создаётся."
+      : "Пока клавиша зажата, запись не останавливается на паузах. Отпустите — фраза сразу уйдёт в чат.";
+  const mode = segmented({
+    label: "Режим горячей клавиши",
+    value: start.hotkeyMode,
+    options: [
+      { value: "hold", label: "Удерживать" },
+      { value: "toggle", label: "Нажать" },
+    ],
+    onChange: (value) => {
+      const next = value as HotkeyMode;
+      mode.setHint(modeHint(next), "hint");
+      section.change((draft) => {
+        draft.voice.hotkeyMode = next;
+      });
+    },
+  });
+  mode.setHint(modeHint(start.hotkeyMode), "hint");
+
   section.bind((saved) => {
     autoSend.set(saved.voice.autoSend);
     silence.set(saved.voice.silenceMs);
     bargeIn.set(saved.voice.bargeIn);
     sounds.set(saved.voice.sounds);
     hotkey.set(showShortcut(saved.voice.pushToTalk || ""));
+    mode.set(saved.voice.hotkeyMode);
+    mode.setHint(modeHint(saved.voice.hotkeyMode), "hint");
   });
 
   return h(
@@ -408,11 +431,8 @@ function behaviourCard(section: Section): HTMLElement {
       bargeIn.root,
       sounds.root,
       hotkey.root,
+      mode.root,
       h("div", { class: "button-row" }, clearHotkey),
-      h("p", {
-        class: "field-hint",
-        text: "Пока клавиша зажата, запись не останавливается на паузах. Отпустите — фраза сразу уйдёт в чат.",
-      }),
     ),
   );
 }

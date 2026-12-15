@@ -45,11 +45,10 @@ const SELECTOR = [
   ".toast",
   ".idea",
   ".folder-list__item",
-  ".alarm-bar",
   ".msg__tool",
   ".chat-row",
 ].join(", ");
-const SURFACE = ".card, .model-card, .voice-item, .msg__bubble, .composer, .menu, dialog.dialog, .toast, .idea, .folder-list__item, .alarm-bar, .msg__tool, .chat-row, .field-shell, .combo__field, .select-field";
+const SURFACE = ".card, .model-card, .voice-item, .msg__bubble, .composer, .menu, dialog.dialog, .toast, .idea, .folder-list__item, .msg__tool, .chat-row, .field-shell, .combo__field, .select-field";
 const instances = new Map<HTMLElement, GlassInstance>();
 let backdropFrame = 0;
 let started = false;
@@ -114,64 +113,29 @@ function optionsFor(element: HTMLElement): GlassOptions {
       (checkHost && element.querySelector("input:checked") !== null));
   const hover = !disabled && element.matches(":hover");
   const dark = darkTheme();
-  const baseTint = surface
-    ? dark
-      ? "rgba(255, 255, 255, .065)"
-      : "rgba(255, 255, 255, .32)"
-    : dark
-      ? "rgba(255, 255, 255, .10)"
-      : "rgba(255, 255, 255, .34)";
-  return {
-    preset: primary || danger ? "iosTinted" : "ios",
+  // Материал целиком задаёт пресет Liquid Glass · Regular (`ios` в RefractGL).
+  // Здесь только форма конкретного элемента и оттенки состояний.
+  const options: GlassOptions = {
+    preset: "ios",
     radius: "auto",
     thickness: Math.round(Math.min(surface ? 10 : 16, Math.max(4, height * (surface ? 0.12 : 0.24)))),
-    bevelCurve: 3,
-    refraction: surface ? -1.2 : -1.5,
-    dispersion: surface ? 0.22 : 0.28,
-    zoom: 1,
-    blur: surface ? 3.2 : 2.5,
-    edgeBlur: 1,
-    blurFalloff: 1.4,
-    tint: primary
-      ? dark
-        ? "rgba(176, 71, 42, .66)"
-        : "rgba(150, 52, 30, .78)"
-      : danger
-        ? "rgba(215, 0, 21, .48)"
-        : active
-          ? dark
-            ? "rgba(176, 71, 42, .34)"
-            : "rgba(176, 71, 42, .20)"
-          : baseTint,
-    saturation: active ? 1.25 : 1.15,
-    brightness: primary
-      ? dark
-        ? 0.84
-        : 0.92
-      : hover
-        ? dark
-          ? 0.96
-          : 1.08
-        : surface
-          ? dark
-            ? 0.9
-            : 1.03
-          : dark
-            ? 0.86
-            : 1.05,
-    contrast: primary ? 1.08 : 1,
-    adaptive: primary ? 0 : 0.35,
-    specular: primary || danger ? 1.2 : surface ? 0.55 : 0.9,
-    shininess: 70,
-    lightAngle: 125,
-    bounce: 0.35,
-    fresnel: primary || danger ? 0.7 : surface ? 0.35 : 0.55,
-    rim: primary || danger ? 0.85 : surface ? 0.38 : 0.55,
-    rimWidth: 1,
-    rimFocus: 0.7,
-    innerShadow: surface ? 0.04 : 0.06,
     opacity: disabled ? 0.55 : 1,
   };
+  if (primary) {
+    options.tint = dark ? "rgba(176, 71, 42, .66)" : "rgba(150, 52, 30, .78)";
+    options.adaptive = 0;
+    options.contrast = 1.08;
+  } else if (danger) {
+    options.tint = "rgba(215, 0, 21, .48)";
+    options.adaptive = 0;
+    options.contrast = 1.08;
+  } else if (active) {
+    options.tint = dark ? "rgba(176, 71, 42, .34)" : "rgba(176, 71, 42, .20)";
+  }
+  if (hover && !primary && !danger) {
+    options.brightness = dark ? 1.08 : 1.06;
+  }
+  return options;
 }
 
 function add(element: Element): void {

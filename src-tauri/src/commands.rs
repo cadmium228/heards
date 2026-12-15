@@ -954,53 +954,12 @@ pub(crate) fn open_external(app: AppHandle, url: String) -> CmdResult<()> {
         .map_err(|error| error.to_string())
 }
 
-/// Открывает файл или папку, созданные агентом, в связанном приложении.
-#[tauri::command]
-pub(crate) fn open_path(app: AppHandle, path: String) -> CmdResult<()> {
-    let path = PathBuf::from(path);
-    if !path.exists() {
-        return Err("Файл или папка не найдены.".to_string());
-    }
-    app.opener()
-        .open_path(path.to_string_lossy().into_owned(), None::<&str>)
-        .map_err(|error| error.to_string())
-}
-
-/// Показывает файл в проводнике и выделяет его.
-#[tauri::command]
-pub(crate) fn reveal_path(app: AppHandle, path: String) -> CmdResult<()> {
-    let path = PathBuf::from(path);
-    if !path.exists() {
-        return Err("Файл или папка не найдены.".to_string());
-    }
-    app.opener()
-        .reveal_item_in_dir(&path)
-        .map_err(|error| error.to_string())
-}
-
-/// Ответ пользователя на запрос подтверждения опасной команды агента.
-#[tauri::command]
-pub(crate) fn agent_confirm(
-    state: State<'_, Arc<AppState>>,
-    id: String,
-    approved: bool,
-) -> bool {
-    state.answer_confirmation(&id, approved)
-}
-
-/// Останавливает бесконечный звонок сработавшего таймера. `id` не задан — все.
-#[tauri::command]
-pub(crate) fn dismiss_alarm(state: State<'_, Arc<AppState>>, id: Option<String>) -> usize {
-    state.dismiss_alarms(id.as_deref())
-}
-
 #[tauri::command]
 pub(crate) fn open_folder(app: AppHandle, folder: String) -> CmdResult<()> {
     let path = match folder.as_str() {
         "data" => app.path().app_data_dir(),
         "config" => app.path().app_config_dir(),
         "logs" => app.path().app_log_dir(),
-        "projects" => app.path().app_data_dir().map(|dir| dir.join("projects")),
         _ => return Err("Неизвестный каталог.".to_string()),
     }
     .map_err(|error| error.to_string())?;

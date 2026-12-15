@@ -49,6 +49,10 @@ const WAKE_TAIL_SILENCE_MS: u32 = 100;
 const MIC_TEST_SAMPLES: usize = CAPTURE_RATE as usize * 3;
 const IDLE_SHUTDOWN: Duration = Duration::from_secs(8);
 const WAKE_COOLDOWN: Duration = Duration::from_millis(2500);
+/// Сколько подряд должна длиться речь, чтобы постоянное прослушивание начало фразу.
+const CONTINUOUS_TRIGGER_MS: u32 = 48;
+/// Сколько подряд должна длиться речь, чтобы перебить ответ ассистента.
+const BARGE_TRIGGER_MS: u32 = 96;
 /// Aria-wake сам применяет порог и отдаёт готовое срабатывание, поэтому
 /// ждать серию кадров не нужно: одного детекта достаточно.
 pub(crate) const WAKE_PATIENCE: usize = 1;
@@ -61,6 +65,10 @@ struct Session {
     force_send: bool,
     /// Запись держится горячей клавишей: пауза в конце фразы не завершает её.
     hold: bool,
+    /// Фраза записана в режиме постоянного прослушивания (Toggle).
+    continuous: bool,
+    /// Перебивание уже сообщено оркестратору.
+    barge_notified: bool,
     started: Instant,
     has_speech: bool,
     /// Хвост wake word стих — дальше речь считается командой.
@@ -101,6 +109,8 @@ struct Worker<'a> {
     tick: u32,
     /// Сколько кадров подряд оценка wake word была не ниже порога.
     wake_run: usize,
+    /// Постоянное прослушивание включено и уже показало состояние «слушаю».
+    continuous_armed: bool,
 }
 
 /// Тело потока слушателя. Живёт, пока нужен микрофон: включён wake word или идёт
@@ -112,6 +122,9 @@ pub(crate) fn run(
 ) {
     let result = listen(&shared, &commands, &out);
     shared.alive.store(false, Ordering::Release);
+    if shared.continuous.swap(false, Ordering::AcqRel) {
+        let _ = out.send(Out::Event(VoiceEvent::Toggle { active: false }));
+    }
     let _ = out.send(Out::Event(VoiceEvent::State {
         state: VoiceState::Idle,
         manual: false,
@@ -230,6 +243,7 @@ impl<'a> Worker<'a> {
             partial_busy: Arc::new(AtomicBool::new(false)),
             tick: 0,
             wake_run: 0,
+            continuous_armed: false,
         }
     }
 
@@ -260,6 +274,31 @@ impl<'a> Worker<'a> {
                 .unwrap_or_else(|poisoned| poisoned.into_inner()),
             VoiceState::Thinking | VoiceState::Speaking
         )
+    }
+
+    fn shared_state(&self) -> VoiceState {
+        *self
+            .shared
+            .state
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn continuous_on(&self) -> bool {
+        self.shared.continuous.load(Ordering::Acquire)
+    }
+
+    /// Показывает «слушаю» для постоянного режима, не начиная запись:
+    /// фраза начнётся с первой реплики пользователя.
+    fn arm_continuous(&mut self) {
+        if self.continuous_armed || self.session.is_some() {
+            return;
+        }
+        self.continuous_armed = true;
+        self.emit(VoiceEvent::State {
+            state: VoiceState::Listening,
+            manual: true,
+        });
     }
 
     fn reset_detector(&self) {
@@ -313,7 +352,9 @@ impl<'a> Worker<'a> {
                 match self.session.as_ref() {
                     // Повторное нажатие кнопки останавливает запись. Автоповтор
                     // зажатой горячей клавиши при этом ничего не ломает.
-                    Some(session) if session.manual && !session.hold => self.finish(),
+                    Some(session) if session.manual && !session.hold && !session.continuous => {
+                        self.finish()
+                    }
                     Some(_) => {}
                     None => {
                         let preroll = if self.assistant_busy() {
@@ -321,13 +362,62 @@ impl<'a> Worker<'a> {
                         } else {
                             PREROLL_WAKE
                         };
-                        self.start_listening(manual, force_send, preroll, hold);
+                        self.start_listening(
+                            manual,
+                            force_send,
+                            preroll,
+                            hold,
+                            false,
+                            false,
+                        );
                     }
                 }
             }
-            ListenerCommand::StopListening => self.finish(),
-            ListenerCommand::CancelListening => self.cancel(None),
+            ListenerCommand::StartContinuous { force_send } => {
+                if self.test.is_some() {
+                    return true;
+                }
+                self.continuous_armed = false;
+                if let Some(session) = self.session.as_mut() {
+                    session.continuous = true;
+                    session.manual = true;
+                    session.hold = false;
+                    session.force_send = force_send;
+                    session.barge_notified = false;
+                } else if !self.assistant_busy() && self.shared_state() == VoiceState::Idle {
+                    if self.config.sounds {
+                        self.earcon(0);
+                    }
+                    self.arm_continuous();
+                }
+            }
+            ListenerCommand::StopContinuous => {
+                self.continuous_armed = false;
+                if self.session.as_ref().is_some_and(|session| session.continuous) {
+                    self.cancel(None);
+                } else if self.session.is_none() {
+                    self.emit(VoiceEvent::State {
+                        state: VoiceState::Idle,
+                        manual: true,
+                    });
+                }
+                self.wake_chunk.clear();
+                self.vad.reset();
+            }
+            ListenerCommand::StopListening => {
+                if self.session.as_ref().is_some_and(|session| session.continuous) {
+                    self.continuous_armed = false;
+                    self.cancel(None);
+                } else {
+                    self.finish();
+                }
+            }
+            ListenerCommand::CancelListening => {
+                self.continuous_armed = false;
+                self.cancel(None);
+            }
             ListenerCommand::TestMicrophone => {
+                self.continuous_armed = false;
                 self.cancel(None);
                 self.test = Some(MicTest {
                     samples: Vec::with_capacity(MIC_TEST_SAMPLES),
@@ -370,10 +460,24 @@ impl<'a> Worker<'a> {
             }
             return true;
         }
+        if !self.continuous_on() {
+            self.continuous_armed = false;
+            if self.session.as_ref().is_some_and(|session| session.continuous) {
+                self.cancel(None);
+            }
+        }
         for (speech, detect) in samples.chunks_exact(FRAME).zip(detect.chunks_exact(FRAME)) {
             self.frame(speech, detect);
         }
-        self.session.is_some()
+        // Ответ ассистента закончился — снова показываем «слушаю» и ждём фразу.
+        if self.continuous_on()
+            && self.session.is_none()
+            && !self.assistant_busy()
+            && self.shared_state() == VoiceState::Idle
+        {
+            self.arm_continuous();
+        }
+        self.session.is_some() || self.continuous_on()
     }
 
     fn frame(&mut self, samples: &[f32], detect: &[f32]) {
@@ -402,11 +506,39 @@ impl<'a> Worker<'a> {
         self.wake(&pcm);
         self.pcm = pcm;
 
+        // Постоянное прослушивание: ждём начало речи, а во время ответа
+        // ассистента достаточно более длинной реплики, чтобы перебить его.
+        if self.continuous_on() && self.session.is_none() {
+            let run_ms = self.vad.speech_run_ms();
+            if self.assistant_busy() {
+                if self.config.barge_in && speech && run_ms >= BARGE_TRIGGER_MS {
+                    let _ = self.out.send(Out::BargeIn);
+                    self.continuous_armed = false;
+                    self.start_listening(true, true, PREROLL_BARGE_IN, false, true, true);
+                }
+            } else if (self.continuous_armed || self.shared_state() == VoiceState::Listening)
+                && speech
+                && run_ms >= CONTINUOUS_TRIGGER_MS
+            {
+                self.continuous_armed = false;
+                self.start_listening(true, true, PREROLL_WAKE, false, true, false);
+            }
+        }
+
         let mut session = match self.session.take() {
             Some(session) => session,
             None => return,
         };
         session.utterance.extend_from_slice(samples);
+        if session.continuous
+            && !session.barge_notified
+            && self.assistant_busy()
+            && speech
+            && self.vad.speech_run_ms() >= BARGE_TRIGGER_MS
+        {
+            let _ = self.out.send(Out::BargeIn);
+            session.barge_notified = true;
+        }
         let step = Self::advance(
             &self.config,
             &mut session,
@@ -444,10 +576,16 @@ impl<'a> Worker<'a> {
         }
         // Пока горячая клавиша зажата, пауза — это просто пауза. Запись
         // заканчивает только отпускание (или предохранитель по длине).
+        // В постоянном прослушивании каждая фраза заканчивается по паузе,
+        // а ожидание следующей фразы таймаутом не ограничено.
         if !session.hold && session.has_speech && silence_ms >= config.silence_ms {
             return Step::Finish;
         }
-        if !session.hold && !session.has_speech && session.started.elapsed() >= NO_SPEECH_TIMEOUT {
+        if !session.hold
+            && !session.continuous
+            && !session.has_speech
+            && session.started.elapsed() >= NO_SPEECH_TIMEOUT
+        {
             return Step::Cancel;
         }
         if session.utterance.len() >= MAX_UTTERANCE {
@@ -465,6 +603,7 @@ impl<'a> Worker<'a> {
     fn wake(&mut self, pcm: &[i16]) {
         let probing = self.probing();
         let allowed = (self.config.wake_enabled || probing)
+            && !self.continuous_on()
             && self.session.is_none()
             && (!self.assistant_busy() || self.config.barge_in);
         if !allowed {
@@ -531,11 +670,20 @@ impl<'a> Worker<'a> {
             PREROLL_WAKE
         };
         // Настройка «отправлять сразу» действует и на фразы после wake word.
-        self.start_listening(false, self.config.auto_send, preroll, false);
+        self.start_listening(false, self.config.auto_send, preroll, false, false, false);
         self.cooldown = Some(Instant::now() + WAKE_COOLDOWN);
     }
 
-    fn start_listening(&mut self, manual: bool, force_send: bool, preroll: usize, hold: bool) {
+    #[allow(clippy::too_many_arguments)]
+    fn start_listening(
+        &mut self,
+        manual: bool,
+        force_send: bool,
+        preroll: usize,
+        hold: bool,
+        continuous: bool,
+        barge_notified: bool,
+    ) {
         let keep = preroll.min(self.history.len());
         let utterance = self
             .history
@@ -547,6 +695,8 @@ impl<'a> Worker<'a> {
             manual,
             force_send,
             hold,
+            continuous,
+            barge_notified,
             started: Instant::now(),
             has_speech: false,
             tail_done: manual,
@@ -556,7 +706,7 @@ impl<'a> Worker<'a> {
             generation: self.shared.generation.fetch_add(1, Ordering::AcqRel) + 1,
         });
         self.vad.reset();
-        if manual && self.config.sounds {
+        if manual && !continuous && self.config.sounds {
             self.earcon(0);
         }
         self.emit(VoiceEvent::State {
@@ -570,12 +720,16 @@ impl<'a> Worker<'a> {
         let Some(session) = self.session.take() else {
             return;
         };
+        if session.continuous {
+            self.continuous_armed = false;
+        }
         let samples = trim_lead(&session.utterance);
         if samples.len() >= MIN_UTTERANCE {
             let _ = self.out.send(Out::Utterance {
                 samples,
                 manual: session.manual,
                 force_send: session.force_send,
+                continuous: session.continuous,
             });
         } else {
             self.emit(VoiceEvent::State {
@@ -590,6 +744,9 @@ impl<'a> Worker<'a> {
         let Some(session) = self.session.take() else {
             return;
         };
+        if session.continuous {
+            self.continuous_armed = false;
+        }
         self.emit(VoiceEvent::State {
             state: VoiceState::Idle,
             manual: session.manual,
@@ -656,6 +813,7 @@ fn request_partial(shared: &Arc<Shared>, busy: &Arc<AtomicBool>, session: &Sessi
         config.wake_model
     };
     let generation = session.generation;
+    let continuous = session.continuous;
     let busy = Arc::clone(busy);
     let notifier = Arc::clone(&shared.notifier);
     let generations = Arc::clone(&shared.generation);
@@ -669,8 +827,10 @@ fn request_partial(shared: &Arc<Shared>, busy: &Arc<AtomicBool>, session: &Sessi
         busy.store(false, Ordering::Release);
         if let Ok(Ok(text)) = transcribed {
             // Пока шло распознавание, запись могла закончиться или начаться заново.
-            if generations.load(Ordering::Acquire) == generation && !text.is_empty() {
-                notifier.emit("voice/partial", serde_json::json!({ "text": text }));
+            if generations.load(Ordering::Acquire) == generation {
+                if let Some(text) = clean_transcript(&text, continuous) {
+                    notifier.emit("voice/partial", serde_json::json!({ "text": text }));
+                }
             }
         }
     });
@@ -729,6 +889,129 @@ fn first_word(text: &str) -> (String, &str) {
         .find(|ch: char| !ch.is_alphanumeric())
         .unwrap_or(candidate.len());
     (candidate[..length].to_lowercase(), &candidate[length..])
+}
+
+/// Слова и обрывки, которые GigaAM часто принимает за речь в тишине и шуме.
+const NOISE_WORDS: &[&str] = &[
+    "а", "о", "у", "ы", "э", "и", "е", "ё", "эм", "мм", "хм", "м", "х", "e", "a", "o", "i",
+    "u", "y", "eh", "ah", "oh", "uh", "um", "mm", "hmm",
+];
+
+/// Короткие подтверждения и вежливые слова, которые в постоянном
+/// прослушивании почти всегда оказываются шумом. Отдельной фразой они
+/// отбрасываются целиком; в середине нормальной речи остаются.
+const AGGRESSIVE_NOISE_WORDS: &[&str] = &[
+    "да", "нет", "ок", "окей", "ага", "угу", "алло", "спасибо", "пожалуйста", "привет",
+    "здравствуйте", "хорошо", "понятно", "ясно", "так", "ну", "вот", "типа", "короче",
+    "yes", "no", "ok", "okay", "hello", "hi", "thanks",
+];
+
+/// Типичные фразы-галлюцинации распознавателя на тишине.
+const HALLUCINATION_PHRASES: &[&str] = &[
+    "продолжение следует",
+    "спасибо за внимание",
+    "спасибо за просмотр",
+    "подписывайтесь на канал",
+    "ставьте лайки",
+    "субтитры сделал",
+    "редактор субтитров",
+];
+
+fn token_key(token: &str) -> String {
+    token
+        .chars()
+        .filter(|ch| ch.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Звук из одних гласных или мычания: «а», «эээ», «мм», «хм», «umm».
+fn is_sound_noise(word: &str) -> bool {
+    if word.is_empty() || word.chars().count() > 4 {
+        return false;
+    }
+    word.chars().all(|ch| {
+        matches!(
+            ch,
+            'а' | 'о' | 'у' | 'ы' | 'э' | 'и' | 'е' | 'ё' | 'м' | 'a' | 'o' | 'u' | 'e' | 'i' | 'y' | 'm' | 'h'
+        )
+    })
+}
+
+fn is_noise_word(word: &str, aggressive: bool) -> bool {
+    if word.is_empty() || word.chars().count() == 1 {
+        return true;
+    }
+    if NOISE_WORDS.contains(&word) || is_sound_noise(word) {
+        return true;
+    }
+    aggressive && AGGRESSIVE_NOISE_WORDS.contains(&word)
+}
+
+/// Чистит распознанную фразу от шумовых обрывков.
+///
+/// `aggressive` включается в постоянном прослушивании (Toggle): там к списку
+/// шумов добавляются короткие «да», «нет», «ок» и подобные, которые GigaAM
+/// постоянно находит в шуме микрофона. Возвращает `None`, если осмысленного
+/// текста не осталось.
+pub fn clean_transcript(text: &str, aggressive: bool) -> Option<String> {
+    let tokens: Vec<&str> = text.split_whitespace().collect();
+    if tokens.is_empty() {
+        return None;
+    }
+    let keys: Vec<String> = tokens.iter().map(|token| token_key(token)).collect();
+    let phrase = keys
+        .iter()
+        .filter(|key| !key.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if phrase.is_empty() {
+        return None;
+    }
+    if HALLUCINATION_PHRASES
+        .iter()
+        .any(|known| phrase == *known || phrase.starts_with(&format!("{known} ")))
+    {
+        return None;
+    }
+    if keys
+        .iter()
+        .all(|key| is_noise_word(key, aggressive))
+    {
+        return None;
+    }
+    // Шумовые обрывки по краям («А. Какая погода», «Y, включи свет»)
+    // отрезаем, если это не похоже на предлог из одного звука без пунктуации.
+    let edge_noise = |token: &str, key: &str| -> bool {
+        // Края чистим только от звуковых обрывков: «да», «нет» в начале
+        // фразы могут быть осмысленным ответом, а не шумом.
+        if !is_noise_word(key, false) {
+            return false;
+        }
+        let punctuated = token.chars().any(|ch| !ch.is_alphanumeric());
+        let latin = key.chars().all(|ch| ch.is_ascii_alphabetic());
+        let stretched = key.chars().count() > 1;
+        punctuated || latin || stretched
+    };
+    let mut start = 0;
+    let mut end = tokens.len();
+    while start < end && edge_noise(tokens[start], &keys[start]) {
+        start += 1;
+    }
+    while end > start && edge_noise(tokens[end - 1], &keys[end - 1]) {
+        end -= 1;
+    }
+    if start >= end {
+        return None;
+    }
+    if !keys[start..end]
+        .iter()
+        .any(|key| !is_noise_word(key, aggressive))
+    {
+        return None;
+    }
+    Some(tokens[start..end].join(" "))
 }
 
 /// Убирает wake word из начала распознанной фразы («Джарвис, погода» → «погода»).
@@ -817,6 +1100,33 @@ mod tests {
         assert!(meaningful_command("да"));
         assert!(meaningful_command("нет."));
         assert!(meaningful_command("включи свет"));
+    }
+
+    #[test]
+    fn noise_transcripts_are_dropped() {
+        for noise in ["А.", "О.", "Y", "О, Y", "эээ", "мм", "хм.", "  ...  "] {
+            assert_eq!(clean_transcript(noise, false), None, "шум прошёл: {noise}");
+        }
+        assert_eq!(clean_transcript("Да.", false), Some("Да.".to_string()));
+        for noise in ["Да.", "Нет.", "Ок.", "Спасибо.", "Продолжение следует.", "Субтитры сделал DimaTorzok"] {
+            assert_eq!(clean_transcript(noise, true), None, "шум прошёл: {noise}");
+        }
+        assert_eq!(
+            clean_transcript("А. Какая погода в Москве?", true),
+            Some("Какая погода в Москве?".to_string())
+        );
+        assert_eq!(
+            clean_transcript("Y, включи свет", true),
+            Some("включи свет".to_string())
+        );
+        assert_eq!(
+            clean_transcript("Да, включи свет", true),
+            Some("Да, включи свет".to_string())
+        );
+        assert_eq!(
+            clean_transcript("У меня есть вопрос", true),
+            Some("У меня есть вопрос".to_string())
+        );
     }
 
     #[test]

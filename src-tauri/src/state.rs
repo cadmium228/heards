@@ -11,12 +11,10 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex, RwLock,
     },
-    time::Duration,
 };
 
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
-use tokio::sync::oneshot;
 
 use crate::{
     audio::playback::Playback,
@@ -27,12 +25,9 @@ use crate::{
     settings::{Protocol, Provider, Settings},
     stt::SttManager,
     util::{now_ms, unlock, CancelFlag},
-    voice::VoiceController,
+    voice::{VoiceController, VoiceState},
     wakeword::WakeManager,
 };
-
-/// Как часто повторять звонок сработавшего таймера, пока его не остановят.
-const ALARM_REPEAT_MS: i64 = 2_600;
 
 /// Канал из интерфейса: сюда уходят все события (ответ модели, голос, загрузка моделей).
 pub struct Notifier {
@@ -59,10 +54,6 @@ impl Notifier {
             if let Some(data) = payload.get("data") {
                 let _ = self.app.emit("mascot/state", data.clone());
             }
-        } else if event == "mascot/timers" || event == "mascot/timer-expired" {
-            if let Some(data) = payload.get("data") {
-                let _ = self.app.emit(event, data.clone());
-            }
         }
         if let Some(channel) = unlock(&self.channel).as_ref() {
             if let Err(error) = channel.send(payload) {
@@ -88,18 +79,6 @@ struct TurnProgress {
     reasoning: String,
 }
 
-/// Таймер или напоминание, которое показывает маскот.
-#[derive(Clone, Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TimerEntry {
-    pub id: String,
-    pub label: String,
-    /// Момент срабатывания, миллисекунды Unix.
-    pub due_at: i64,
-    /// `timer` или `reminder`.
-    pub kind: String,
-}
-
 pub struct AppState {
     pub app: AppHandle,
     settings_path: PathBuf,
@@ -112,19 +91,11 @@ pub struct AppState {
     pub playback: Arc<Playback>,
     pub voice: VoiceController,
     runs: Mutex<HashMap<String, ActiveRun>>,
-    /// Ожидающие ответа запросы подтверждения от агента.
-    confirmations: Mutex<HashMap<String, oneshot::Sender<bool>>>,
     /// Локальный RustXNG, если он запущен этим экземпляром приложения.
     search_process: Mutex<Option<Child>>,
     /// Озвучивание вне ответа модели: проверка голоса, повтор сообщения.
     standalone: Mutex<Option<(CancelFlag, tauri::async_runtime::JoinHandle<()>)>>,
     speaking: AtomicBool,
-    /// Активные таймеры и напоминания.
-    timers: Mutex<Vec<TimerEntry>>,
-    /// Сработавшие таймеры, которые звонят, пока их не остановят.
-    alarms: Mutex<Vec<TimerEntry>>,
-    /// Момент последнего звонка, миллисекунды Unix.
-    alarm_last_ms: Mutex<i64>,
 }
 
 fn is_local_base(base_url: &str) -> bool {
@@ -229,17 +200,12 @@ impl AppState {
             playback,
             voice,
             runs: Mutex::new(HashMap::new()),
-            confirmations: Mutex::new(HashMap::new()),
             search_process: Mutex::new(None),
             standalone: Mutex::new(None),
             speaking: AtomicBool::new(false),
-            timers: Mutex::new(Vec::new()),
-            alarms: Mutex::new(Vec::new()),
-            alarm_last_ms: Mutex::new(0),
         };
         let state = Arc::new(state);
         state.voice.link(Arc::clone(&state));
-        state.start_timer_loop();
         state.apply_settings(&state.settings());
         Ok(state)
     }
@@ -269,9 +235,8 @@ impl AppState {
     /// Запускает встроенный RustXNG, если адрес поиска — стандартный локальный.
     /// Если порт уже занят, значит сервер уже работает, и второй не нужен.
     fn ensure_search_server(&self, settings: &Settings) {
-        if !settings.agent.enabled
-            || settings.search.rustxng_url.trim_end_matches('/')
-                != crate::settings::SEARCH_DEFAULT_URL
+        if settings.search.rustxng_url.trim_end_matches('/')
+            != crate::settings::SEARCH_DEFAULT_URL
         {
             self.shutdown_search();
             return;
@@ -433,10 +398,7 @@ impl AppState {
             );
         }
         match builder.build() {
-            Ok(_) => {
-                log::info!("маскот открыт на рабочем столе");
-                self.emit_timers();
-            }
+            Ok(_) => log::info!("маскот открыт на рабочем столе"),
             Err(error) => log::warn!("не удалось открыть окно маскота: {error}"),
         }
     }
@@ -581,6 +543,7 @@ impl AppState {
         if run.speak || was_speaking {
             self.notifier
                 .emit("voice/state", json!({ "state": "idle", "manual": false }));
+            self.voice.sync_state(VoiceState::Idle);
         }
         true
     }
@@ -641,184 +604,6 @@ impl AppState {
             }),
         );
         true
-    }
-
-    /// Регистрирует запрос подтверждения; ответ придёт в канал.
-    pub(crate) fn confirmation_slot(&self, id: &str) -> oneshot::Receiver<bool> {
-        let (sender, receiver) = oneshot::channel();
-        unlock(&self.confirmations).insert(id.to_string(), sender);
-        receiver
-    }
-
-    pub(crate) fn clear_confirmation(&self, id: &str) {
-        unlock(&self.confirmations).remove(id);
-    }
-
-    /// Ответ пользователя из диалога. `false` — запрос уже неактуален.
-    pub fn answer_confirmation(&self, id: &str, approved: bool) -> bool {
-        unlock(&self.confirmations)
-            .remove(id)
-            .is_some_and(|sender| sender.send(approved).is_ok())
-    }
-
-    /// Добавляет таймер или напоминание и сразу отправляет список маскоту.
-    pub fn add_timer(&self, label: String, due_at: i64, kind: &str) -> TimerEntry {
-        let entry = TimerEntry {
-            id: crate::util::new_id(),
-            label,
-            due_at,
-            kind: kind.to_string(),
-        };
-        {
-            let mut timers = unlock(&self.timers);
-            timers.push(entry.clone());
-            timers.sort_by_key(|timer| timer.due_at);
-        }
-        self.emit_timers();
-        log::info!(
-            "{} «{}» на {}",
-            if kind == "reminder" { "напоминание" } else { "таймер" },
-            entry.label,
-            chrono::DateTime::from_timestamp_millis(due_at)
-                .map(|time| time.with_timezone(&chrono::Local).format("%H:%M:%S").to_string())
-                .unwrap_or_else(|| due_at.to_string())
-        );
-        entry
-    }
-
-    fn emit_timers(&self) {
-        let timers = unlock(&self.timers).clone();
-        let alarms = unlock(&self.alarms).clone();
-        self.notifier.emit(
-            "mascot/timers",
-            json!({ "timers": timers, "alarms": alarms }),
-        );
-    }
-
-    /// Активные и звонящие таймеры: агенту нужны и те, и другие.
-    pub fn timers_snapshot(&self) -> (Vec<TimerEntry>, Vec<TimerEntry>) {
-        (unlock(&self.timers).clone(), unlock(&self.alarms).clone())
-    }
-
-    /// Отменяет таймеры по id или подписи. `all` снимает всё.
-    pub fn cancel_timers(
-        &self,
-        id: Option<&str>,
-        label: Option<&str>,
-        all: bool,
-    ) -> Vec<TimerEntry> {
-        let needle = label.map(|value| value.trim().to_lowercase());
-        let matches = |timer: &TimerEntry| {
-            all || id.is_some_and(|value| timer.id == value)
-                || needle
-                    .as_deref()
-                    .is_some_and(|needle| !needle.is_empty() && timer.label.to_lowercase().contains(needle))
-        };
-        let removed_timers = {
-            let mut timers = unlock(&self.timers);
-            let mut removed = Vec::new();
-            timers.retain(|timer| {
-                if matches(timer) {
-                    removed.push(timer.clone());
-                    false
-                } else {
-                    true
-                }
-            });
-            removed
-        };
-        let removed_alarms = {
-            let mut alarms = unlock(&self.alarms);
-            let mut removed = Vec::new();
-            alarms.retain(|timer| {
-                if matches(timer) {
-                    removed.push(timer.clone());
-                    false
-                } else {
-                    true
-                }
-            });
-            removed
-        };
-        if !removed_alarms.is_empty() {
-            self.playback.stop_alarms();
-            *unlock(&self.alarm_last_ms) = 0;
-        }
-        let mut removed = removed_timers;
-        if !removed.is_empty() || !removed_alarms.is_empty() {
-            removed.extend(removed_alarms);
-            self.emit_timers();
-        }
-        removed
-    }
-
-    /// Останавливает звонок. `id = None` — все сработавшие таймеры.
-    pub fn dismiss_alarms(&self, id: Option<&str>) -> usize {
-        let removed = {
-            let mut alarms = unlock(&self.alarms);
-            let before = alarms.len();
-            alarms.retain(|timer| id.is_some_and(|value| timer.id != value));
-            before - alarms.len()
-        };
-        if removed > 0 {
-            self.playback.stop_alarms();
-            *unlock(&self.alarm_last_ms) = 0;
-            self.emit_timers();
-        }
-        removed
-    }
-
-    fn tick_timers(&self) {
-        let now = now_ms();
-        let mut due = Vec::new();
-        let has_timers;
-        let has_alarms;
-        {
-            let mut timers = unlock(&self.timers);
-            let mut keep = Vec::with_capacity(timers.len());
-            for timer in timers.drain(..) {
-                if timer.due_at <= now {
-                    due.push(timer);
-                } else {
-                    keep.push(timer);
-                }
-            }
-            has_timers = !keep.is_empty();
-            *timers = keep;
-            if !due.is_empty() {
-                let mut alarms = unlock(&self.alarms);
-                alarms.extend(due.iter().cloned());
-                alarms.sort_by_key(|timer| timer.due_at);
-            }
-            has_alarms = !unlock(&self.alarms).is_empty();
-        }
-        if !due.is_empty() || has_timers || has_alarms {
-            self.emit_timers();
-        }
-        for timer in &due {
-            self.notifier.emit("timer/expired", timer);
-            self.notifier.emit("mascot/timer-expired", timer);
-        }
-        if has_alarms {
-            let last = *unlock(&self.alarm_last_ms);
-            if !due.is_empty() || now.saturating_sub(last) >= ALARM_REPEAT_MS {
-                *unlock(&self.alarm_last_ms) = now;
-                self.playback.play_chime();
-            }
-        } else {
-            *unlock(&self.alarm_last_ms) = 0;
-        }
-    }
-
-    fn start_timer_loop(self: &Arc<Self>) {
-        let weak = Arc::downgrade(self);
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(500));
-            let Some(state) = weak.upgrade() else {
-                break;
-            };
-            state.tick_timers();
-        });
     }
 
     /// Останавливает локальный поиск, если его запускало приложение.
@@ -918,16 +703,13 @@ impl AppState {
         );
         let mut request = request;
         request.messages = messages;
-        if settings.agent.enabled {
-            crate::agent::augment(&mut request);
-        }
+        crate::search::augment(&mut request);
         self.spawn_turn(
             chat_id.to_string(),
             request,
             assistant.id.clone(),
             speak,
             untitled,
-            source == MessageSource::Voice,
         );
         Ok((user, assistant))
     }
@@ -961,12 +743,6 @@ impl AppState {
         let assistant = Message::new("assistant", String::new(), MessageStatus::Pending);
         let assistant_id = assistant.id.clone();
         let untitled = chat.title == DEFAULT_TITLE;
-        let voice_origin = chat
-            .messages
-            .iter()
-            .rev()
-            .find(|message| message.role == "user")
-            .is_some_and(|message| message.source == MessageSource::Voice);
         let messages = context_messages(
             &chat,
             &settings.llm.system_prompt,
@@ -974,9 +750,7 @@ impl AppState {
         );
         let mut request = self.llm_request_with(&settings, messages.clone(), None, None)?;
         request.messages = messages;
-        if settings.agent.enabled {
-            crate::agent::augment(&mut request);
-        }
+        crate::search::augment(&mut request);
         self.chats.update(chat_id, |stored| {
             check_retry_target(stored, message_id)?;
             stored.messages.truncate(chat.messages.len());
@@ -990,12 +764,10 @@ impl AppState {
             assistant_id,
             false,
             untitled,
-            voice_origin,
         );
         Ok(assistant)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn spawn_turn(
         self: &Arc<Self>,
         chat_id: String,
@@ -1003,7 +775,6 @@ impl AppState {
         assistant_id: String,
         speak: bool,
         untitled: bool,
-        voice_origin: bool,
     ) {
         let state = Arc::clone(self);
         let cancel = CancelFlag::default();
@@ -1032,7 +803,6 @@ impl AppState {
                     task_assistant,
                     speak,
                     untitled,
-                    voice_origin,
                     &task_cancel,
                     task_progress,
                 )
@@ -1053,7 +823,6 @@ impl AppState {
         assistant_id: String,
         speak: bool,
         untitled: bool,
-        voice_origin: bool,
         cancel: &CancelFlag,
         progress: Arc<Mutex<TurnProgress>>,
     ) {
@@ -1072,6 +841,7 @@ impl AppState {
                         .emit("voice/error", json!({ "message": error }));
                     self.notifier
                         .emit("voice/state", json!({ "state": "idle" }));
+                    self.voice.sync_state(VoiceState::Idle);
                 }
                 None
             }
@@ -1081,7 +851,7 @@ impl AppState {
         let mut content = String::new();
         let mut reasoning = String::new();
         let mut traces: Vec<ToolTrace> = Vec::new();
-        let agent_mode = !request.tools.is_empty();
+        let search_mode = !request.tools.is_empty();
         let mut history = request.messages.clone();
         let mut failure: Option<LlmError> = None;
         let mut rounds = 0_usize;
@@ -1135,11 +905,11 @@ impl AppState {
             if cancel.is_cancelled() {
                 break;
             }
-            if !agent_mode || reply.tool_calls.is_empty() {
+            if !search_mode || reply.tool_calls.is_empty() {
                 break;
             }
-            if rounds >= crate::agent::MAX_ROUNDS {
-                let note = "\n\nДостигнут предел шагов агента.";
+            if rounds >= crate::search::MAX_ROUNDS {
+                let note = "\n\nДостигнут предел шагов поиска.";
                 content.push_str(note);
                 self.notifier.emit(
                     "chat/delta",
@@ -1163,10 +933,9 @@ impl AppState {
                 let trace = ToolTrace {
                     id: trace_id.clone(),
                     name: call.name.clone(),
-                    title: crate::agent::title(call),
+                    title: crate::search::title(call),
                     status: "running".to_string(),
-                    summary: "Выполняю…".to_string(),
-                    path: String::new(),
+                    summary: "Ищу…".to_string(),
                 };
                 traces.push(trace.clone());
                 let _ = self
@@ -1175,20 +944,17 @@ impl AppState {
                         message.tools.push(trace.clone());
                     });
                 self.emit_tools(&chat_id, &assistant_id, &traces);
-                let outcome = crate::agent::execute(
+                let outcome = crate::search::execute(
                     &self,
                     call,
-                    voice_origin,
                     cancel,
                     &mut search_budget,
                     &mut fetch_budget,
                 )
                 .await;
-                let artifact = outcome.artifact.clone().unwrap_or_default();
                 if let Some(trace) = traces.iter_mut().find(|trace| trace.id == trace_id) {
                     trace.status = outcome.status.as_str().to_string();
                     trace.summary.clone_from(&outcome.summary);
-                    trace.path.clone_from(&artifact);
                 }
                 let status = outcome.status.as_str().to_string();
                 let summary = outcome.summary.clone();
@@ -1200,7 +966,6 @@ impl AppState {
                         {
                             trace.status.clone_from(&status);
                             trace.summary.clone_from(&summary);
-                            trace.path.clone_from(&artifact);
                         }
                     });
                 self.emit_tools(&chat_id, &assistant_id, &traces);
@@ -1293,6 +1058,7 @@ impl AppState {
         } else if speak {
             self.notifier
                 .emit("voice/state", json!({ "state": "idle" }));
+            self.voice.sync_state(VoiceState::Idle);
         }
     }
 

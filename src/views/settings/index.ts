@@ -5,9 +5,9 @@ import { h } from "../../lib/dom";
 import { icon, type IconName } from "../../lib/icons";
 import { store, type SettingsSection } from "../../lib/store";
 import { buildAppearance } from "./appearance";
-import { buildAgent } from "./agent";
 import { buildModel } from "./model";
 import { Section } from "./section";
+import { buildSearch } from "./search";
 import { buildSpeech } from "./speech";
 import { buildTts } from "./tts";
 import { buildVoice } from "./voice";
@@ -17,7 +17,7 @@ const NAV: Array<{ id: SettingsSection; label: string; iconName: IconName; build
   { id: "speech", label: "Распознавание", iconName: "ear", build: buildSpeech },
   { id: "tts", label: "Озвучивание", iconName: "audio-lines", build: buildTts },
   { id: "voice", label: "Голосовой ввод", iconName: "mic", build: buildVoice },
-  { id: "agent", label: "Агент", iconName: "sparkles", build: buildAgent },
+  { id: "search", label: "Поиск", iconName: "globe", build: buildSearch },
   { id: "appearance", label: "Оформление", iconName: "palette", build: buildAppearance },
 ];
 

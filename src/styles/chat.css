@@ -46,19 +46,18 @@
 }
 
 .chat-header__caption {
+  overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-fine);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-header__actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
-}
-
-.agent-toggle[aria-pressed="true"] {
-  color: var(--accent-text);
-  background: var(--accent-soft, transparent);
 }
 
 .chat-scroll {

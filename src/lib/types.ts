@@ -67,24 +67,17 @@ export interface VoiceSettings {
   noiseSuppression: boolean;
   autoGain: boolean;
   karaoke: boolean;
-  /** Глобальное сочетание для записи по удержанию; пусто — выключено. */
+  /** Глобальное сочетание: удержание или переключатель; пусто — выключено. */
   pushToTalk: string;
+  /** Режим горячей клавиши: «удерживать» или «нажать» (постоянное прослушивание). */
+  hotkeyMode: HotkeyMode;
 }
+
+export type HotkeyMode = "hold" | "toggle";
 
 export interface ChatsSettings {
   /** Секунды простоя, после которых следующее сообщение начнёт новый чат; 0 — никогда. */
   newChatAfterSeconds: number;
-}
-
-export type SafetyLevel = "strict" | "confirm" | "off";
-
-export interface AgentSettings {
-  /** Модель может вызывать инструменты: приложения, сайты, файлы, таймеры, терминал. */
-  enabled: boolean;
-  /** Разрешить команды в терминале. */
-  terminal: boolean;
-  /** Насколько строго спрашивать перед опасными действиями. */
-  safety: SafetyLevel;
 }
 
 export interface SearchSettings {
@@ -115,7 +108,6 @@ export interface Settings {
   tts: TtsSettings;
   voice: VoiceSettings;
   chats: ChatsSettings;
-  agent: AgentSettings;
   search: SearchSettings;
   mascot: MascotSettings;
   startup: StartupSettings;
@@ -139,8 +131,6 @@ export interface ToolTrace {
   title: string;
   status: "running" | "ok" | "error" | "blocked";
   summary: string;
-  /** Файл, созданный инструментом; пусто, если артефакта нет. */
-  path: string;
 }
 
 export interface Message {

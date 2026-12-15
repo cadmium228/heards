@@ -41,14 +41,24 @@
   border-block-end: 1px solid var(--hairline);
 }
 
+.settings-back {
+  flex: none;
+  white-space: nowrap;
+}
+
 .settings-header__title {
   font-size: 1.15rem;
+  white-space: nowrap;
 }
 
 .settings-header__note {
   margin-inline-start: auto;
+  min-inline-size: 0;
+  overflow: hidden;
   color: var(--ink-2);
   font-size: var(--text-fine);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .settings-body {
@@ -382,12 +392,14 @@ details.disclosure[open] > summary {
 
 .voice-card {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .voice-card__cover {
   display: grid;
+  flex: none;
   place-items: center;
   inline-size: 56px;
   block-size: 56px;
@@ -404,7 +416,18 @@ details.disclosure[open] > summary {
 }
 
 .voice-card__text {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.voice-card__title {
+  font-weight: 600;
+}
+
+.voice-card .button-row {
+  margin-inline-start: auto;
 }
 
 /* ---- Библиотека голосов ---- */
@@ -615,11 +638,14 @@ details.disclosure[open] > summary {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md);
 }
 
 .folder-list__text {
   display: flex;
   flex-direction: column;
+  min-inline-size: 0;
 }
 
 .folder-list__note {
@@ -652,6 +678,7 @@ details.disclosure[open] > summary {
 @media (max-width: 900px) {
   .settings-body {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .settings-nav {
@@ -661,6 +688,10 @@ details.disclosure[open] > summary {
     overflow-x: auto;
     border-inline-end: 0;
     border-block-end: 1px solid var(--hairline);
+  }
+
+  .settings-nav__item {
+    flex: none;
   }
 
   .model-card {
@@ -676,5 +707,16 @@ details.disclosure[open] > summary {
 
   .model-card__row {
     justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-row {
+    grid-template-columns: 1fr;
+  }
+
+  .header-row__remove {
+    justify-self: start;
+    padding-block-end: 0;
   }
 }

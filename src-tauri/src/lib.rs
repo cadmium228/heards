@@ -3,7 +3,6 @@
 //! работает локально; наружу уходят только запросы к выбранному провайдеру и Fish Audio.
 
 pub mod audio;
-pub mod agent;
 pub mod chat;
 pub mod commands;
 pub mod downloader;
@@ -11,6 +10,7 @@ pub mod fish;
 pub mod llm;
 pub mod logging;
 pub mod net;
+pub mod search;
 pub mod secrets;
 pub mod settings;
 pub mod speech_text;
@@ -55,12 +55,24 @@ fn push_to_talk_handler(app: &tauri::AppHandle, _shortcut: &Shortcut, event: Sho
     let Some(state) = app.try_state::<Arc<state::AppState>>() else {
         return;
     };
-    if event.state == ShortcutState::Pressed {
-        if let Err(error) = state.voice.start_hold_listening() {
-            log::warn!("горячая клавиша: {error}");
+    let mode = state.settings().voice.hotkey_mode;
+    match mode {
+        settings::HotkeyMode::Hold => {
+            if event.state == ShortcutState::Pressed {
+                if let Err(error) = state.voice.start_hold_listening() {
+                    log::warn!("горячая клавиша: {error}");
+                }
+            } else {
+                state.voice.stop_listening();
+            }
         }
-    } else {
-        state.voice.stop_listening();
+        settings::HotkeyMode::Toggle => {
+            if event.state == ShortcutState::Pressed {
+                if let Err(error) = state.voice.toggle_listening() {
+                    log::warn!("горячая клавиша: {error}");
+                }
+            }
+        }
     }
 }
 
@@ -183,11 +195,7 @@ pub fn run() {
             commands::voice_start,
             commands::voice_stop,
             commands::voice_cancel,
-            commands::agent_confirm,
-            commands::dismiss_alarm,
             commands::open_external,
-            commands::open_path,
-            commands::reveal_path,
             commands::open_folder
         ])
         .build(tauri::generate_context!())

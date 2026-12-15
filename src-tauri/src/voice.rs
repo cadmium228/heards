@@ -102,6 +102,10 @@ pub enum VoiceEvent {
     Compose {
         text: String,
     },
+    /// Постоянное прослушивание по режиму «Нажать» включено или выключено.
+    Toggle {
+        active: bool,
+    },
 }
 
 impl VoiceEvent {
@@ -121,6 +125,7 @@ impl VoiceEvent {
             VoiceEvent::MicTest { active } => ("voice/mic-test", json!({ "active": active })),
             VoiceEvent::Error { message } => ("voice/error", json!({ "message": message })),
             VoiceEvent::Compose { text } => ("voice/compose", json!({ "text": text })),
+            VoiceEvent::Toggle { active } => ("voice/toggle", json!({ "active": active })),
         }
     }
 }
@@ -137,7 +142,11 @@ pub(crate) enum Out {
         samples: Vec<f32>,
         manual: bool,
         force_send: bool,
+        /// Фраза записана в режиме постоянного прослушивания (Toggle).
+        continuous: bool,
     },
+    /// Пользователь заговорил во время ответа ассистента — перебивание.
+    BargeIn,
 }
 
 /// Команда из интерфейса потоку слушателя.
@@ -151,6 +160,12 @@ pub(crate) enum ListenerCommand {
     },
     StopListening,
     CancelListening,
+    /// Включить постоянное прослушивание (режим горячей клавиши «Нажать»).
+    StartContinuous {
+        force_send: bool,
+    },
+    /// Выключить постоянное прослушивание.
+    StopContinuous,
     /// Записать три секунды улучшенного звука и проиграть запись.
     TestMicrophone,
     Shutdown,
@@ -172,6 +187,8 @@ pub(crate) struct Shared {
     pub generation: Arc<AtomicU64>,
     /// Идёт проверка wake word: слушатель отдаёт каждую оценку детектора.
     pub probing: Arc<AtomicBool>,
+    /// Включён режим постоянного прослушивания (Toggle).
+    pub continuous: AtomicBool,
     pub notifier: Arc<Notifier>,
     reported_error: Mutex<Option<String>>,
 }
@@ -254,6 +271,7 @@ impl VoiceController {
             playback: Arc::clone(&playback),
             generation: Arc::new(AtomicU64::new(0)),
             probing: Arc::new(AtomicBool::new(false)),
+            continuous: AtomicBool::new(false),
             notifier: Arc::clone(&notifier),
             reported_error: Mutex::new(None),
         });
@@ -292,12 +310,18 @@ impl VoiceController {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub fn publish_state(&self, state: VoiceState) {
+    /// Обновляет состояние конвейера без события интерфейсу: событие шлёт тот,
+    /// кто озвучивает ответ (конвейер синтеза речи).
+    pub fn sync_state(&self, state: VoiceState) {
         *self
             .shared
             .state
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = state;
+    }
+
+    pub fn publish_state(&self, state: VoiceState) {
+        self.sync_state(state);
         publish(
             &self.notifier,
             VoiceEvent::State {
@@ -305,6 +329,11 @@ impl VoiceController {
                 manual: false,
             },
         );
+    }
+
+    /// Включено ли постоянное прослушивание (режим горячей клавиши «Нажать»).
+    pub fn continuous_active(&self) -> bool {
+        self.shared.continuous.load(Ordering::Acquire)
     }
 
     /// Применяет настройки голоса: wake word, распознавание, микрофон.
@@ -420,6 +449,10 @@ impl VoiceController {
     }
 
     pub(crate) fn stop_listener(&self) {
+        let was_continuous = self.shared.continuous.swap(false, Ordering::AcqRel);
+        if was_continuous {
+            publish(&self.notifier, VoiceEvent::Toggle { active: false });
+        }
         if let Some(sender) = unlock(&self.commands).take() {
             let _ = sender.send(ListenerCommand::Shutdown);
         }
@@ -453,6 +486,7 @@ impl VoiceController {
     /// `force_send` — отправить сразу, не показывая распознанный текст.
     pub fn start_listening(&self, manual: bool, force_send: bool) -> Result<(), String> {
         self.prepare_models();
+        self.leave_continuous();
         self.send(ListenerCommand::StartListening {
             manual,
             force_send,
@@ -464,6 +498,7 @@ impl VoiceController {
     /// паузы внутри фразы её не заканчивают.
     pub fn start_hold_listening(&self) -> Result<(), String> {
         self.prepare_models();
+        self.leave_continuous();
         self.send(ListenerCommand::StartListening {
             manual: true,
             force_send: true,
@@ -471,21 +506,81 @@ impl VoiceController {
         })
     }
 
+    /// Выключает постоянное прослушивание, если оно было включено.
+    fn leave_continuous(&self) {
+        if self.shared.continuous.swap(false, Ordering::AcqRel) {
+            let _ = self.send(ListenerCommand::StopContinuous);
+            publish(&self.notifier, VoiceEvent::Toggle { active: false });
+        }
+    }
+
+    /// Нажатие горячей клавиши в режиме «Нажать»: включает или выключает
+    /// постоянное прослушивание.
+    pub fn toggle_listening(&self) -> Result<(), String> {
+        if self.continuous_active() {
+            self.stop_toggle_listening();
+            Ok(())
+        } else {
+            self.start_toggle_listening()
+        }
+    }
+
+    /// Включает постоянное прослушивание: фразы уходят в чат сами, ассистент
+    /// отвечает и продолжает слушать, пока клавишу не нажмут снова.
+    pub fn start_toggle_listening(&self) -> Result<(), String> {
+        self.prepare_models();
+        self.shared.continuous.store(true, Ordering::Release);
+        match self.send(ListenerCommand::StartContinuous { force_send: true }) {
+            Ok(()) => {
+                publish(&self.notifier, VoiceEvent::Toggle { active: true });
+                Ok(())
+            }
+            Err(error) => {
+                self.shared.continuous.store(false, Ordering::Release);
+                Err(error)
+            }
+        }
+    }
+
+    /// Выключает постоянное прослушивание.
+    pub fn stop_toggle_listening(&self) {
+        let was = self.shared.continuous.swap(false, Ordering::AcqRel);
+        let _ = self.send(ListenerCommand::StopContinuous);
+        if was {
+            publish(&self.notifier, VoiceEvent::Toggle { active: false });
+        }
+    }
+
     /// Заканчивает запись и отправляет фразу на распознавание.
     pub fn stop_listening(&self) {
+        if self.continuous_active() {
+            self.stop_toggle_listening();
+            return;
+        }
         let _ = self.send(ListenerCommand::StopListening);
     }
 
     /// Отменяет запись и текущий ответ (кнопка «Стоп»).
     pub fn cancel(&self) {
-        let _ = self.send(ListenerCommand::CancelListening);
+        let was_continuous = self.shared.continuous.swap(false, Ordering::AcqRel);
+        let _ = self.send(if was_continuous {
+            ListenerCommand::StopContinuous
+        } else {
+            ListenerCommand::CancelListening
+        });
         self.cancel_turn();
         self.publish_state(VoiceState::Idle);
+        if was_continuous {
+            publish(&self.notifier, VoiceEvent::Toggle { active: false });
+        }
     }
 
     /// Записывает три секунды уже обработанного звука и проигрывает запись.
     pub fn test_microphone(&self) -> Result<(), String> {
         // Динамик должен молчать: иначе в запись попадёт ответ ассистента.
+        if self.shared.continuous.swap(false, Ordering::AcqRel) {
+            publish(&self.notifier, VoiceEvent::Toggle { active: false });
+        }
         self.cancel_turn();
         self.send(ListenerCommand::TestMicrophone)
     }
@@ -532,25 +627,22 @@ async fn orchestrate(
             Out::Wake { score } => {
                 // Wake word во время ответа — перебивание: глушим и слушаем заново.
                 if context.assistant_busy() {
-                    if let Some(state) = context.shared.link.get() {
-                        let chat = read_lock(&context.shared.target_chat)
-                            .clone()
-                            .or_else(|| state.settings().active_chat_id);
-                        if let Some(chat) = chat {
-                            state.cancel_run(&chat);
-                        } else {
-                            state.stop_speech();
-                        }
-                    }
+                    context.interrupt_assistant();
                 }
                 publish(&context.notifier, VoiceEvent::Wake { score });
+            }
+            Out::BargeIn => {
+                if context.assistant_busy() {
+                    context.interrupt_assistant();
+                }
             }
             Out::Utterance {
                 samples,
                 manual,
                 force_send,
+                continuous,
             } => {
-                handle_utterance(&context, samples, manual, force_send).await;
+                handle_utterance(&context, samples, manual, force_send, continuous).await;
             }
         }
     }
@@ -593,11 +685,31 @@ impl Orchestrator {
     fn idle(&self, manual: bool) {
         self.set_state(VoiceState::Idle, manual);
     }
+
+    /// Прерывает текущий ответ и озвучивание: пользователь заговорил или
+    /// услышан wake word.
+    fn interrupt_assistant(&self) {
+        if let Some(state) = self.shared.link.get() {
+            let chat = read_lock(&self.shared.target_chat)
+                .clone()
+                .or_else(|| state.settings().active_chat_id);
+            if let Some(chat) = chat {
+                state.cancel_run(&chat);
+            } else {
+                state.stop_speech();
+            }
+        }
+    }
 }
 
 /// Если в чате давно ничего не было, следующий голосовой вопрос начинает
 /// новый разговор — так же, как это делает поле ввода для текста.
 fn fresh_chat_after_idle(state: &Arc<AppState>, chat_id: String) -> String {
+    // Пока включён режим «Нажать», разговор идёт непрерывно и новый чат
+    // по таймауту не создаётся, даже если между фразами была пауза.
+    if state.voice.continuous_active() {
+        return chat_id;
+    }
     let settings = state.settings();
     let seconds = settings.chats.new_chat_after_seconds;
     if seconds == 0 {
@@ -620,6 +732,7 @@ async fn handle_utterance(
     samples: Vec<f32>,
     manual: bool,
     force_send: bool,
+    continuous: bool,
 ) {
     context.set_state(VoiceState::Thinking, manual);
     let config = context.shared.config();
@@ -682,6 +795,13 @@ async fn handle_utterance(
     };
     log::info!("распознано за {:.2} с", started.elapsed().as_secs_f64());
     let text = listener::strip_wake_word(text.trim(), if manual { "" } else { &config.wake_model });
+    // В постоянном прослушивании шум микрофона часто распознаётся как
+    // «А.», «О.», «Y», «Да.» и т. п. — такие обрывки в чат не уходят.
+    let Some(text) = listener::clean_transcript(&text, continuous) else {
+        log::debug!("голос: отброшен шум «{}»", text.trim());
+        context.idle(manual);
+        return;
+    };
     if text.is_empty() || (!manual && !listener::meaningful_command(&text)) {
         context.idle(manual);
         return;

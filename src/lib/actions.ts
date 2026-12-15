@@ -175,11 +175,13 @@ export async function sendMessage(content: string, speak: boolean, onCreated?: (
     return false;
   }
   // После долгой паузы следующий вопрос начинает новый разговор.
+  // Пока включён Toggle, разговор не прерывается и новый чат не создаётся.
   const idleSeconds = store.get().settings?.chats?.newChatAfterSeconds ?? 0;
   const current = store.get().chat;
+  const toggleOn = store.get().voice.toggle;
   const active = current?.messages.some((message) => message.role === "assistant" && message.status === "pending") ?? false;
   const lastAt = Math.max(current?.updatedAt || 0, current?.messages.at(-1)?.createdAt || 0);
-  const idle = current && idleSeconds > 0 && current.messages.length > 0 && !active && Date.now() - lastAt >= idleSeconds * 1_000;
+  const idle = current && idleSeconds > 0 && current.messages.length > 0 && !active && !toggleOn && Date.now() - lastAt >= idleSeconds * 1_000;
   const chatId = !current || idle ? await createChat(onCreated) : current.id;
   if (!chatId || store.get().chat?.id !== chatId) {
     return false;

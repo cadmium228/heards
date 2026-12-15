@@ -89,7 +89,7 @@ export function buildAppearance(section: Section): Node {
     min: 0,
     max: 604_800,
     step: 1,
-    hint: "Если с последнего сообщения прошло больше — следующий вопрос начнёт новый разговор. 0 — продолжать текущий.",
+    hint: "Если с последнего сообщения прошло больше — следующий вопрос начнёт новый разговор. 0 — продолжать текущий. Пока включён режим горячей клавиши «Нажать», новый чат по паузе не создаётся.",
     onChange: (value) =>
       section.change((draft) => {
         draft.chats.newChatAfterSeconds = value === null ? 0 : Math.round(value);

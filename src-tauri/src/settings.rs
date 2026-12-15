@@ -213,6 +213,17 @@ impl Default for TtsSettings {
     }
 }
 
+/// Как работает глобальная горячая клавиша.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HotkeyMode {
+    /// Запись идёт, пока клавиша зажата.
+    #[default]
+    Hold,
+    /// Нажатие включает постоянное прослушивание, ещё одно — выключает.
+    Toggle,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct VoiceSettings {
@@ -232,8 +243,10 @@ pub struct VoiceSettings {
     pub auto_gain: bool,
     /// Подсвечивать произносимые слова в строке озвучивания.
     pub karaoke: bool,
-    /// Глобальное сочетание для записи по удержанию.
+    /// Глобальное сочетание: удержание или переключатель постоянного прослушивания.
     pub push_to_talk: String,
+    /// Режим горячей клавиши: «удерживать» или «нажать».
+    pub hotkey_mode: HotkeyMode,
 }
 
 impl Default for VoiceSettings {
@@ -253,6 +266,7 @@ impl Default for VoiceSettings {
             auto_gain: true,
             karaoke: true,
             push_to_talk: "Control+Alt+Space".to_string(),
+            hotkey_mode: HotkeyMode::Hold,
         }
     }
 }
@@ -278,41 +292,7 @@ impl Default for ChatsSettings {
     }
 }
 
-/// Насколько строго агент спрашивает перед разрушительными действиями.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SafetyLevel {
-    /// Голосом запрещать опасные команды, текстом спрашивать (прежнее поведение).
-    Strict,
-    /// Спрашивать перед опасным действием в любом режиме.
-    #[default]
-    Confirm,
-    /// Выполнять сразу, без окна подтверждения.
-    Off,
-}
-
-/// Агентский режим: модель может вызывать инструменты на этом компьютере.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct AgentSettings {
-    pub enabled: bool,
-    /// Разрешить выполнение команд в терминале. Опасные команды всё равно
-    /// проходят через выбранный уровень защиты.
-    pub terminal: bool,
-    pub safety: SafetyLevel,
-}
-
-impl Default for AgentSettings {
-    fn default() -> Self {
-        AgentSettings {
-            enabled: false,
-            terminal: true,
-            safety: SafetyLevel::Confirm,
-        }
-    }
-}
-
-/// Поиск агента: локальный RustXNG/SearXNG, JSON API.
+/// Поиск в интернете: локальный RustXNG/SearXNG, JSON API.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct SearchSettings {
@@ -372,7 +352,6 @@ pub struct Settings {
     pub tts: TtsSettings,
     pub voice: VoiceSettings,
     pub chats: ChatsSettings,
-    pub agent: AgentSettings,
     pub search: SearchSettings,
     pub mascot: MascotSettings,
     pub startup: StartupSettings,
@@ -482,8 +461,7 @@ mod tests {
         assert_eq!(settings.chats.new_chat_after_seconds, 2_700);
         assert_eq!(settings.tts.model, "s3-pro");
         assert_eq!(settings.voice.silence_ms, 700);
-        assert!(!settings.agent.enabled);
-        assert!(settings.agent.terminal);
+        assert_eq!(settings.voice.hotkey_mode, HotkeyMode::Hold);
     }
 
     #[test]
@@ -493,9 +471,11 @@ mod tests {
             "Ollama",
             "http://127.0.0.1:11434/v1",
         ));
+        settings.voice.hotkey_mode = HotkeyMode::Toggle;
         let json = serde_json::to_string(&settings).unwrap();
         let back: Settings = serde_json::from_str(&json).unwrap();
         assert_eq!(back.llm.providers.len(), 2);
         assert_eq!(back.llm.providers[1].name, "Ollama");
+        assert_eq!(back.voice.hotkey_mode, HotkeyMode::Toggle);
     }
 }

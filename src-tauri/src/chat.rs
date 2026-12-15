@@ -35,7 +35,7 @@ pub enum MessageSource {
     Voice,
 }
 
-/// Один шаг агента, который виден в сообщении: что вызвали и чем кончилось.
+/// Один шаг поиска, который виден в сообщении: что искали и чем кончилось.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ToolTrace {
@@ -45,8 +45,6 @@ pub struct ToolTrace {
     /// `running`, `ok`, `error` или `blocked`.
     pub status: String,
     pub summary: String,
-    /// Созданный файл, который можно открыть или показать в проводнике.
-    pub path: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -64,7 +62,7 @@ pub struct Message {
     pub source: MessageSource,
     /// Ответ уже озвучен (или озвучивается).
     pub spoken: bool,
-    /// Инструменты, которые вызвал агент во время ответа.
+    /// Шаги поиска в интернете во время ответа.
     pub tools: Vec<ToolTrace>,
     pub created_at: i64,
 }

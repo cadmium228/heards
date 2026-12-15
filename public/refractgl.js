@@ -2,8 +2,8 @@
  * refractgl.js
  * RefractGL: shader-based liquid glass for existing DOM elements.
  * WebGL2 core, optional WebGPU path. No CSS fallback: without a GPU path nothing is drawn (mode 'unsupported').
- * Built-in material presets (RefractGL.PRESETS; the iOS ones calibrated against Apple's HIG renders)
- * and option tweens (instance.animate()).
+ * Built-in material presets (RefractGL.PRESETS; the iOS ones calibrated against a reference
+ * Liquid Glass render) and option tweens (instance.animate()).
  * MIT License.
  */
 (function (root, factory) {
@@ -53,21 +53,21 @@
     S('refraction', 'optics', 'number', 1, -3, 3, 0.01, '', 'Refraction', 'Refraction', 'Above zero the rim shows the backdrop from inside, below zero from outside, pressed to the edge as in iOS'),
     S('ior', 'optics', 'number', 1.5, 1, 2.5, 0.01, '', 'Index of refraction', 'Index of refraction'),
     S('dispersion', 'optics', 'number', 0.35, 0, 1, 0.01, '', 'Dispersion', 'Dispersion', 'Spread of refraction between the R, G and B channels'),
-    S('zoom', 'optics', 'number', 1, 0.5, 2, 0.01, '×', 'Magnification', 'Magnification'),
+    S('zoom', 'optics', 'number', 1, 0.5, 2, 0.01, 'Г—', 'Magnification', 'Magnification'),
     S('blur', 'blur', 'number', 6, 0, 64, 0.5, 'px', 'Centre blur', 'Centre blur'),
     S('edgeBlur', 'blur', 'number', 1.5, 0, 64, 0.5, 'px', 'Edge blur', 'Edge blur'),
-    S('blurFalloff', 'blur', 'number', 1.5, 0.25, 4, 0.05, '×', 'Blur falloff', 'Blur falloff', 'Width of the rim-to-centre transition, in bevel widths'),
+    S('blurFalloff', 'blur', 'number', 1.5, 0.25, 4, 0.05, 'Г—', 'Blur falloff', 'Blur falloff', 'Width of the rim-to-centre transition, in bevel widths'),
     S('tint', 'color', 'color', 'rgba(255,255,255,0.08)', 0, 1, 0.01, '', 'Tint', 'Tint', 'The alpha of the colour sets the density'),
-    S('saturation', 'color', 'number', 1.25, 0, 3, 0.01, '×', 'Saturation', 'Saturation'),
-    S('brightness', 'color', 'number', 1.03, 0, 2, 0.01, '×', 'Brightness', 'Brightness'),
-    S('contrast', 'color', 'number', 1, 0, 2, 0.01, '×', 'Contrast', 'Contrast'),
-    S('hue', 'color', 'number', 0, -180, 180, 1, '°', 'Hue shift', 'Hue shift'),
+    S('saturation', 'color', 'number', 1.25, 0, 3, 0.01, 'Г—', 'Saturation', 'Saturation'),
+    S('brightness', 'color', 'number', 1.03, 0, 2, 0.01, 'Г—', 'Brightness', 'Brightness'),
+    S('contrast', 'color', 'number', 1, 0, 2, 0.01, 'Г—', 'Contrast', 'Contrast'),
+    S('hue', 'color', 'number', 0, -180, 180, 1, 'В°', 'Hue shift', 'Hue shift'),
     S('vibrancy', 'color', 'number', 0, 0, 1, 0.01, '', 'Vibrancy', 'Vibrancy', 'The tint changes only lightness, the backdrop keeps its colour'),
     S('adaptive', 'color', 'number', 0, 0, 1, 0.01, '', 'Adaptive tone', 'Adaptive tone', 'The glass lightens over a light backdrop and darkens over a dark one'),
     S('opacity', 'color', 'number', 1, 0, 1, 0.01, '', 'Opacity', 'Opacity'),
     S('specular', 'light', 'number', 0.9, 0, 2, 0.01, '', 'Specular', 'Specular'),
     S('shininess', 'light', 'number', 60, 8, 256, 1, '', 'Shininess', 'Shininess'),
-    S('lightAngle', 'light', 'number', 125, 0, 360, 1, '°', 'Light angle', 'Light angle', '0° is right, 90° is up'),
+    S('lightAngle', 'light', 'number', 125, 0, 360, 1, 'В°', 'Light angle', 'Light angle', '0В° is right, 90В° is up'),
     S('lightColor', 'light', 'color', '#ffffff', 0, 1, 0.01, '', 'Light colour', 'Light colour'),
     S('bounce', 'light', 'number', 0.4, 0, 1, 0.01, '', 'Bounce light', 'Bounce light'),
     S('fresnel', 'light', 'number', 0.8, 0, 2, 0.01, '', 'Fresnel', 'Fresnel'),
@@ -85,7 +85,7 @@
     S('grainScale', 'distort', 'number', 4, 1, 64, 0.5, 'px', 'Grain size', 'Grain size'),
     S('ripple', 'distort', 'number', 0, 0, 1, 0.01, '', 'Ripples', 'Ripples', 'Waves across the pane, as on water or ribbed glass'),
     S('rippleScale', 'distort', 'number', 16, 2, 200, 1, 'px', 'Ripple spacing', 'Ripple spacing'),
-    S('rippleAngle', 'distort', 'number', 90, 0, 180, 1, '°', 'Ripple direction', 'Ripple direction', '0° gives vertical ribs, 90° horizontal ones'),
+    S('rippleAngle', 'distort', 'number', 90, 0, 180, 1, 'В°', 'Ripple direction', 'Ripple direction', '0В° gives vertical ribs, 90В° horizontal ones'),
     S('pixelate', 'distort', 'number', 0, 0, 64, 0.5, 'px', 'Mosaic', 'Mosaic', 'The backdrop breaks into squares, as behind block glass'),
     S('iridescence', 'distort', 'number', 0, 0, 1, 0.01, '', 'Iridescence', 'Iridescence', 'The rim takes a rainbow sheen where the surface turns'),
     S('vignette', 'distort', 'number', 0, 0, 1, 0.01, '', 'Vignette', 'Vignette', 'Darkening toward the edges of the pane'),
@@ -113,118 +113,121 @@
   });
   const P_ = (id, label, name, description, options) => Object.freeze({ id, label, name, description, options: Object.freeze(options) });
   const PRESET_LIST = Object.freeze([
-    // iOS presets pull the backdrop from outside the shape into the rim (negative refraction), as Apple's glass does.
-    P_('ios', 'iOS Liquid Glass', 'iOS Liquid Glass', 'iOS 26 Liquid Glass: a clear lens with a light milky haze and slight magnification; at the rim the backdrop from outside is pressed against the edge, and the edge glows softly. Works best with a 14–18 px bevel.', {
-      bevelCurve: 3.5, refraction: -2.6, ior: 1.5, dispersion: 0.05, zoom: 1.2, blur: 0.9, edgeBlur: 2.5, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.2)', saturation: 0.9, brightness: 1, contrast: 1, specular: 0.2, shininess: 60,
-      lightAngle: 125, bounce: 0.4, fresnel: 0.8, rim: 0.6, rimWidth: 1, rimFocus: 0.45, edgeLine: 0, edgeGlow: 0.25,
-      innerShadow: 0.03,
+    // Keep the original ids so existing presets and saved integrations still resolve.
+    P_('ios', 'Liquid Glass · Regular', 'Liquid Glass · Regular', 'Adaptive glass for controls and floating panels. A clear bevel gathers colour around a softly diffused centre.', {
+      bevelCurve: 3.2, refraction: 1.38, ior: 1.46, dispersion: 0.12, zoom: 1.01, blur: 12, edgeBlur: 0.5, blurFalloff: 1.05,
+      tint: 'rgba(162,166,174,0.34)', adaptive: 0.82, vibrancy: 0.52, saturation: 1.18, brightness: 1.02, contrast: 1.02,
+      specular: 0.42, shininess: 46, lightAngle: 128, bounce: 0.64, fresnel: 0.58, rim: 1.24, rimWidth: 1,
+      rimFocus: 0.84, edgeLine: 0, edgeGlow: 0.19, innerShadow: 0.09,
     }),
-    P_('iosClear', 'iOS Clear', 'iOS Clear', 'The Clear variant from iOS 26: almost no haze or blur, the backdrop shows through fully; edge and rim as on regular iOS glass.', {
-      bevelCurve: 3.5, refraction: -2.8, dispersion: 0.08, zoom: 1.15, blur: 0.5, edgeBlur: 1.5, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.07)', saturation: 1, brightness: 1, specular: 0.3, shininess: 60, lightAngle: 125,
-      bounce: 0.6, fresnel: 0.9, rim: 0.8, rimWidth: 1, rimFocus: 0.6, edgeLine: 0, edgeGlow: 0.3, innerShadow: 0.02,
+    P_('iosClear', 'Liquid Glass · Clear', 'Liquid Glass · Clear', 'A nearly transparent lens for photos and video. Use over a quiet background or add a scrim for text.', {
+      bevelCurve: 3.5, refraction: 1.6, ior: 1.48, dispersion: 0.16, zoom: 1.01, blur: 1.5, edgeBlur: 0, blurFalloff: 1.25,
+      tint: 'rgba(247,250,255,0.06)', saturation: 1.06, brightness: 1, contrast: 1.01, specular: 0.52, shininess: 64,
+      lightAngle: 128, bounce: 0.72, fresnel: 0.46, rim: 1.4, rimWidth: 1, rimFocus: 0.88, edgeLine: 0,
+      edgeGlow: 0.13, innerShadow: 0.07,
     }),
-    P_('iosTinted', 'iOS Tinted', 'iOS Tinted', 'The Tinted mode from iOS 26.1: denser and more contrasty than regular glass; the base lightens over a light backdrop and darkens over a dark one.', {
-      bevelCurve: 3.5, refraction: -2, dispersion: 0.05, zoom: 1.1, blur: 4, edgeBlur: 6, blurFalloff: 1,
-      tint: 'rgba(128,128,128,0.45)', adaptive: 1, vibrancy: 0.4, saturation: 1.1, brightness: 1, contrast: 1.1,
-      specular: 0.15, shininess: 60, lightAngle: 125, bounce: 0.4, fresnel: 0.6, rim: 0.5, rimWidth: 1, rimFocus: 0.45,
-      edgeLine: 0.3, edgeGlow: 0.4, innerShadow: 0.03,
+    P_('iosTinted', 'Liquid Glass · Tinted', 'Liquid Glass · Tinted', 'A denser adaptive material for text and navigation over busy backgrounds. The rim stays translucent.', {
+      bevelCurve: 3, refraction: 1.12, ior: 1.46, dispersion: 0.08, zoom: 1, blur: 22, edgeBlur: 1, blurFalloff: 0.95,
+      tint: 'rgba(128,131,138,0.68)', adaptive: 1, vibrancy: 0.36, saturation: 1.16, brightness: 1, contrast: 1.04,
+      specular: 0.32, shininess: 44, lightAngle: 128, bounce: 0.58, fresnel: 0.5, rim: 1.05, rimWidth: 1,
+      rimFocus: 0.78, edgeLine: 0, edgeGlow: 0.22, innerShadow: 0.1,
     }),
-    P_('frosted', 'Frosted Glass', 'Frosted Glass', 'Frosted glass with a live lens at the rim: a blurred centre, crisp refraction at the edge, the backdrop keeps its colour.', {
-      bevelCurve: 3, refraction: 0.8, dispersion: 0.1, blur: 22, edgeBlur: 3, blurFalloff: 0.9,
-      tint: 'rgba(255,255,255,0.18)', vibrancy: 0.5, saturation: 1.5, brightness: 1.06, specular: 0.35,
-      shininess: 40, lightAngle: 125, bounce: 0.6, fresnel: 0.35, rim: 0.45, rimWidth: 1, rimFocus: 0.4,
-      edgeLine: 0.35, edgeGlow: 0.55, innerShadow: 0,
+    P_('frosted', 'Frosted Glass', 'Frosted Glass', 'A milky centre softens detail but keeps the backdrop colours. A narrow strip of clear glass bends the image at the rim.', {
+      bevelCurve: 3.6, refraction: 0.72, dispersion: 0.05, blur: 24, edgeBlur: 1.5, blurFalloff: 1.1,
+      tint: 'rgba(250,252,255,0.24)', vibrancy: 0.55, saturation: 1.12, brightness: 1, contrast: 0.98,
+      specular: 0.22, shininess: 42, bounce: 0.26, fresnel: 0.24, rim: 0.34, rimWidth: 1, rimFocus: 0.66,
+      edgeGlow: 0.12, innerShadow: 0.04,
     }),
-    P_('visionos', 'visionOS Glass', 'visionOS Glass', 'The grey glass of visionOS windows: heavy blur, muted contrast, a light rim on top and a glow along the edge.', {
-      bevelCurve: 3, refraction: 0.5, dispersion: 0, blur: 36, edgeBlur: 4, blurFalloff: 1,
-      tint: 'rgba(110,110,118,0.38)', vibrancy: 0.7, saturation: 1.3, contrast: 0.9, brightness: 1.08,
-      specular: 0.25, shininess: 24, lightAngle: 90, bounce: 0.3, fresnel: 0.4, rim: 0.8, rimWidth: 1,
-      rimFocus: 0.65, edgeLine: 0.25, edgeGlow: 0.6, innerShadow: 0,
+    P_('visionos', 'visionOS Glass', 'visionOS Glass', 'A softly blurred grey pane in the style of visionOS windows. The tint follows the backdrop and a fine highlight catches the top edge.', {
+      bevelCurve: 3.8, refraction: 0.44, dispersion: 0, blur: 32, edgeBlur: 5, blurFalloff: 1.15,
+      tint: 'rgba(132,135,144,0.4)', adaptive: 0.42, vibrancy: 0.32, saturation: 1.04, brightness: 1, contrast: 0.91,
+      specular: 0.19, shininess: 38, lightAngle: 90, bounce: 0.16, fresnel: 0.22, rim: 0.46, rimWidth: 1,
+      rimFocus: 0.82, edgeLine: 0.08, edgeGlow: 0.16, innerShadow: 0.04,
     }),
-    P_('smoked', 'Smoked Glass', 'Smoked Glass', 'Darkened glass: the backdrop is muted but keeps its colour; a crisp lens at the rim and soft highlights.', {
-      bevelCurve: 3.5, refraction: 1, dispersion: 0.25, blur: 14, edgeBlur: 2.5, blurFalloff: 1,
-      tint: 'rgba(12,12,16,0.55)', vibrancy: 0.6, saturation: 1.3, brightness: 0.9, contrast: 1.05, specular: 0.5,
-      shininess: 50, lightAngle: 125, bounce: 0.5, fresnel: 0.5, rim: 0.55, rimWidth: 1, rimFocus: 0.5, edgeLine: 0,
-      edgeGlow: 0.35, innerShadow: 0.06,
+    P_('smoked', 'Smoked Glass', 'Smoked Glass', 'A charcoal tint dims the backdrop without losing its colour. The bevel brings the image back into focus.', {
+      bevelCurve: 3.8, refraction: 0.82, dispersion: 0.08, blur: 12, edgeBlur: 1, blurFalloff: 1.05,
+      tint: 'rgba(22,25,32,0.52)', vibrancy: 0.36, saturation: 1.04, brightness: 0.88, contrast: 1.02,
+      specular: 0.28, shininess: 58, bounce: 0.22, fresnel: 0.32, rim: 0.36, rimWidth: 1, rimFocus: 0.72,
+      edgeGlow: 0.06, innerShadow: 0.08,
     }),
-    P_('ice', 'Ice', 'Ice', 'Cool bluish glass: moderate blur, a bright rim, dispersion at the edge.', {
-      bevelCurve: 3, refraction: 1.1, dispersion: 0.35, blur: 9, edgeBlur: 1.5, blurFalloff: 1,
-      tint: 'rgba(205,232,255,0.22)', vibrancy: 0.25, saturation: 0.8, brightness: 1.1, hue: -6, specular: 1,
-      shininess: 90, lightAngle: 125, bounce: 0.6, fresnel: 0.9, rim: 0.85, rimWidth: 1.2, rimFocus: 0.55,
-      edgeLine: 0.2, edgeGlow: 0.7, innerShadow: 0,
+    P_('ice', 'Ice', 'Ice', 'A pale blue haze clears at the bevel, where a cool glint picks out a fine fringe of colour.', {
+      bevelCurve: 3.4, refraction: 0.96, ior: 1.42, dispersion: 0.22, blur: 7, edgeBlur: 0.5, blurFalloff: 1,
+      tint: 'rgba(185,224,255,0.24)', saturation: 0.9, brightness: 1.01, hue: -3,
+      specular: 0.42, shininess: 78, lightColor: '#e4f5ff', bounce: 0.3, fresnel: 0.44, rim: 0.5,
+      rimWidth: 1, rimFocus: 0.7, edgeGlow: 0.14, innerShadow: 0.04,
     }),
-    P_('crystal', 'Crystal', 'Crystal', 'Clear glass with maximum dispersion: a rainbow fringe along the edge.', {
-      bevelCurve: 2, refraction: 1.6, ior: 1.9, dispersion: 1, blur: 0, edgeBlur: 0, tint: 'rgba(255,255,255,0.02)',
-      saturation: 1.2, specular: 1.3, shininess: 120, fresnel: 1.1, rim: 0.8,
+    P_('crystal', 'Crystal', 'Crystal', 'The centre stays clear while the steep bevel splits high-contrast edges into a rainbow fringe.', {
+      bevelCurve: 2.8, refraction: 1.28, ior: 1.68, dispersion: 0.82, blur: 0, edgeBlur: 0,
+      tint: 'rgba(255,255,255,0.01)', saturation: 1.02, brightness: 1, specular: 0.5, shininess: 104,
+      bounce: 0.24, fresnel: 0.56, rim: 0.42, rimWidth: 0.9, rimFocus: 0.8, innerShadow: 0.04,
     }),
-    P_('lens', 'Magnifier', 'Magnifier', 'A magnifying lens: the centre enlarges the backdrop 1.5 times.', {
-      bevelCurve: 2.2, refraction: 1.3, dispersion: 0.25, zoom: 1.5, blur: 0, edgeBlur: 0.5, tint: 'rgba(255,255,255,0.03)',
-      saturation: 1.1, specular: 1, shininess: 90, fresnel: 0.9, rim: 0.6, innerShadow: 0.12,
+    P_('lens', 'Magnifier', 'Magnifier', 'A clear 1.5× magnifier with a rounded bevel and very little colour fringing around fine detail.', {
+      bevelCurve: 2.5, refraction: 1.04, dispersion: 0.04, zoom: 1.5, blur: 0, edgeBlur: 0.5,
+      tint: 'rgba(255,255,255,0)', saturation: 1, brightness: 1, specular: 0.32, shininess: 82,
+      bounce: 0.2, fresnel: 0.28, rim: 0.36, rimWidth: 1, rimFocus: 0.74, innerShadow: 0.06,
     }),
-    P_('bubble', 'Bubble', 'Bubble', 'A thin sphere: a rounded profile, strong dispersion and a bright highlight.', {
-      bevelCurve: 1.4, refraction: 1.8, ior: 1.33, dispersion: 0.8, zoom: 0.9, blur: 0, edgeBlur: 0,
-      tint: 'rgba(255,255,255,0)', saturation: 1.25, brightness: 1.06, specular: 1.4, shininess: 160,
-      bounce: 0.7, fresnel: 1.4, rim: 0.9, rimWidth: 1.4, innerShadow: 0,
+    P_('bubble', 'Bubble', 'Bubble', 'A thin, rounded shell shrinks the view slightly. A pinpoint highlight and a band of colour trace the curve.', {
+      bevelCurve: 1.6, refraction: 1.38, ior: 1.33, dispersion: 0.54, zoom: 0.94, blur: 0, edgeBlur: 0,
+      tint: 'rgba(255,255,255,0)', saturation: 1.04, brightness: 1, specular: 0.64, shininess: 128,
+      bounce: 0.38, fresnel: 0.76, rim: 0.48, rimWidth: 0.9, rimFocus: 0.68, innerShadow: 0,
     }),
-    P_('acrylic', 'Acrylic', 'Acrylic', 'The acrylic of Windows: a strong blur and a light haze, the backdrop keeps its colour.', {
-      bevelCurve: 2.5, refraction: 0.4, dispersion: 0.05, blur: 30, edgeBlur: 4, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.6)', saturation: 1.4, brightness: 1.05, contrast: 0.95, specular: 0.2,
-      shininess: 30, lightAngle: 120, bounce: 0.5, fresnel: 0.3, rim: 0.3, rimWidth: 1, rimFocus: 0.5,
-      edgeLine: 0.15, edgeGlow: 0.3, innerShadow: 0,
+    P_('acrylic', 'Acrylic', 'Acrylic', 'Windows-style acrylic diffuses the backdrop into broad patches of colour under a light haze.', {
+      bevelCurve: 3.2, refraction: 0.32, dispersion: 0.02, blur: 28, edgeBlur: 6, blurFalloff: 1.15,
+      tint: 'rgba(248,250,255,0.42)', vibrancy: 0.46, saturation: 1.16, brightness: 1, contrast: 0.96,
+      specular: 0.14, shininess: 34, lightAngle: 115, bounce: 0.22, fresnel: 0.16, rim: 0.24, rimWidth: 1,
+      rimFocus: 0.62, edgeGlow: 0.08, innerShadow: 0.02,
     }),
-    P_('mica', 'Mica', 'Mica', 'Mica of Windows 11: a very heavy blur, muted and slightly washed out, with a light rim.', {
-      bevelCurve: 4, refraction: 0.2, dispersion: 0, blur: 48, edgeBlur: 6, blurFalloff: 1,
-      tint: 'rgba(235,235,240,0.72)', saturation: 0.7, brightness: 1.04, contrast: 0.92, specular: 0.1,
-      shininess: 20, lightAngle: 90, bounce: 0.3, fresnel: 0.25, rim: 0.35, rimWidth: 1.2, rimFocus: 0.6,
-      edgeLine: 0.1, edgeGlow: 0.25, innerShadow: 0,
+    P_('mica', 'Mica', 'Mica', 'A pale satin surface in the style of Windows 11 Mica. Only a muted wash of backdrop colour shows through.', {
+      bevelCurve: 4.4, refraction: 0.14, dispersion: 0, blur: 46, edgeBlur: 12, blurFalloff: 1.25,
+      tint: 'rgba(232,234,240,0.66)', saturation: 0.68, brightness: 1, contrast: 0.9,
+      specular: 0.08, shininess: 32, lightAngle: 90, bounce: 0.14, fresnel: 0.12, rim: 0.2, rimWidth: 1,
+      rimFocus: 0.72, edgeLine: 0.06, edgeGlow: 0.05, innerShadow: 0.01,
     }),
-    P_('fluted', 'Fluted Glass', 'Fluted Glass', 'Glass with vertical ribs: the backdrop stretches into stripes, a crisp highlight on every rib.', {
-      bevelCurve: 3, refraction: 0.6, dispersion: 0.15, blur: 1, edgeBlur: 1, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.08)', saturation: 1.05, specular: 0.5, shininess: 60, lightAngle: 125,
-      bounce: 0.5, fresnel: 0.7, rim: 0.6, rimWidth: 1, rimFocus: 0.5, edgeLine: 0.1, edgeGlow: 0.3,
-      innerShadow: 0, ripple: 1, rippleScale: 12, rippleAngle: 0,
+    P_('fluted', 'Fluted Glass', 'Fluted Glass', 'Vertical ribs stretch the backdrop into alternating bands, with a fine glint along each ridge.', {
+      bevelCurve: 3.4, refraction: 0.52, dispersion: 0.06, blur: 1.5, edgeBlur: 0.5, blurFalloff: 1.1,
+      tint: 'rgba(250,252,255,0.06)', saturation: 1.02, brightness: 1, specular: 0.26, shininess: 48,
+      lightAngle: 150, bounce: 0.22, fresnel: 0.3, rim: 0.3, rimWidth: 1, rimFocus: 0.7, innerShadow: 0.03,
+      ripple: 0.58, rippleScale: 14, rippleAngle: 0,
     }),
-    P_('water', 'Water Drop', 'Water Drop', 'A drop of water on the screen: a bulging lens with slow ripples and a soft chromatic edge.', {
-      bevelCurve: 1.6, refraction: 1.2, ior: 1.33, dispersion: 0.4, zoom: 1.1, blur: 0, edgeBlur: 0,
-      tint: 'rgba(255,255,255,0.04)', saturation: 1.1, specular: 1.2, shininess: 120, lightAngle: 125,
-      bounce: 0.7, fresnel: 1.1, rim: 0.7, rimWidth: 1.2, innerShadow: 0, dome: 1, ripple: 0.2,
-      rippleScale: 64, rippleAngle: 30,
+    P_('water', 'Water Drop', 'Water Drop', 'A clear drop magnifies the centre. Broad, shallow ripples bend the image across the curved surface.', {
+      bevelCurve: 1.8, refraction: 1.06, ior: 1.33, dispersion: 0.16, zoom: 1.08, blur: 0, edgeBlur: 0,
+      tint: 'rgba(224,246,255,0.03)', saturation: 1.02, brightness: 1, specular: 0.52, shininess: 96,
+      bounce: 0.28, fresnel: 0.54, rim: 0.38, rimWidth: 1, rimFocus: 0.76, innerShadow: 0.02,
+      dome: 0.46, ripple: 0.13, rippleScale: 72, rippleAngle: 30,
     }),
-    P_('etched', 'Etched Glass', 'Etched Glass', 'Sandblasted glass: the backdrop dissolves into a fine grain, with a milky haze and a clear rim.', {
-      bevelCurve: 3, refraction: 0.6, dispersion: 0.05, blur: 6, edgeBlur: 2, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.3)', saturation: 1.2, brightness: 1.05, specular: 0.4, shininess: 50,
-      lightAngle: 125, bounce: 0.5, fresnel: 0.5, rim: 0.5, rimWidth: 1.1, rimFocus: 0.5, edgeLine: 0.25,
-      edgeGlow: 0.4, innerShadow: 0, grain: 0.7, grainScale: 3,
+    P_('etched', 'Etched Glass', 'Etched Glass', 'Fine sandblasted grain breaks up detail beneath a milky haze. The rim stays distinct.', {
+      bevelCurve: 3.3, refraction: 0.48, dispersion: 0.03, blur: 4, edgeBlur: 1, blurFalloff: 1.15,
+      tint: 'rgba(250,249,246,0.26)', saturation: 1.04, brightness: 1, contrast: 0.97,
+      specular: 0.18, shininess: 36, bounce: 0.24, fresnel: 0.22, rim: 0.28, rimWidth: 1, rimFocus: 0.58,
+      edgeGlow: 0.1, innerShadow: 0.03, grain: 0.56, grainScale: 3.5,
     }),
-    P_('dichroic', 'Dichroic', 'Dichroic', 'Dichroic glass: the rim shifts through the rainbow where it turns, with a strong colour fringe.', {
-      bevelCurve: 2, refraction: 1.2, ior: 1.7, dispersion: 0.6, blur: 2, edgeBlur: 1, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.05)', saturation: 1.3, specular: 0.9, shininess: 90, lightAngle: 125,
-      bounce: 0.5, fresnel: 0.9, rim: 0.6, rimWidth: 1, innerShadow: 0, iridescence: 1,
+    P_('dichroic', 'Dichroic', 'Dichroic', 'A translucent pane with an iridescent rim that changes colour around the corners.', {
+      bevelCurve: 2.6, refraction: 1.04, ior: 1.58, dispersion: 0.32, blur: 1.5, edgeBlur: 0.5, blurFalloff: 1,
+      tint: 'rgba(244,241,255,0.05)', saturation: 1.04, brightness: 1, specular: 0.32, shininess: 76,
+      bounce: 0.2, fresnel: 0.38, rim: 0.28, rimWidth: 0.9, rimFocus: 0.8, innerShadow: 0.03, iridescence: 0.64,
     }),
-    P_('blocks', 'Block Glass', 'Block Glass', 'Glass blocks: the backdrop breaks into soft squares, each with a glint at its rim.', {
-      bevelCurve: 3, refraction: 0.8, dispersion: 0.2, blur: 3, edgeBlur: 1, blurFalloff: 1,
-      tint: 'rgba(255,255,255,0.1)', saturation: 1.1, specular: 0.7, shininess: 70, lightAngle: 125,
-      bounce: 0.5, fresnel: 0.7, rim: 0.5, rimWidth: 1, innerShadow: 0, pixelate: 14,
+    P_('blocks', 'Block Glass', 'Block Glass', 'The backdrop breaks into squares of softly blurred colour. A clear bevel bends the grid near the edge.', {
+      bevelCurve: 3.2, refraction: 0.66, dispersion: 0.06, blur: 4, edgeBlur: 1, blurFalloff: 1,
+      tint: 'rgba(242,249,255,0.09)', saturation: 1.04, brightness: 1, specular: 0.26, shininess: 56,
+      bounce: 0.22, fresnel: 0.32, rim: 0.32, rimWidth: 1, rimFocus: 0.7, innerShadow: 0.04, pixelate: 12,
     }),
-    P_('chrome', 'Chrome', 'Chrome', 'Bright polished glass: hard highlights, a strong reflection at the rim, a lit and a shaded side of the bevel.', {
-      bevelCurve: 2.6, refraction: 0.3, dispersion: 0.02, blur: 0, edgeBlur: 0, tint: 'rgba(255,255,255,0.25)',
-      saturation: 1.1, brightness: 1.08, specular: 1.5, shininess: 200, lightAngle: 125, bounce: 0.3,
-      fresnel: 2, rim: 0.8, rimWidth: 1.2, rimFocus: 0.4, edgeLine: 0.1, edgeGlow: 0.4, innerShadow: 0,
-      relief: 0.5,
+    P_('chrome', 'Chrome', 'Chrome', 'A cool, reflective bevel catches a sharp silver highlight on one side and falls into shadow on the other.', {
+      bevelCurve: 2.8, refraction: 0.38, ior: 1.62, dispersion: 0.01, blur: 0, edgeBlur: 0,
+      tint: 'rgba(219,228,238,0.16)', saturation: 0.84, brightness: 1, contrast: 1.04,
+      specular: 0.74, shininess: 164, lightColor: '#f1f6ff', bounce: 0.18, fresnel: 1.24, rim: 0.52,
+      rimWidth: 1, rimFocus: 0.84, edgeGlow: 0.05, innerShadow: 0.03, relief: 0.38,
     }),
-    P_('obsidian', 'Obsidian', 'Obsidian', 'Black volcanic glass: glossy and dark, the backdrop only faintly visible, sharp highlights on a relieved rim.', {
-      bevelCurve: 2.4, refraction: 0.8, dispersion: 0.1, blur: 8, edgeBlur: 2, blurFalloff: 1,
-      tint: 'rgba(8,8,12,0.72)', vibrancy: 0.3, saturation: 1.1, brightness: 0.95, contrast: 1.15,
-      specular: 1.1, shininess: 140, lightAngle: 125, bounce: 0.4, fresnel: 0.8, rim: 0.6, rimWidth: 1,
-      rimFocus: 0.55, edgeLine: 0, edgeGlow: 0.3, innerShadow: 0.05, relief: 0.4, vignette: 0.35,
+    P_('obsidian', 'Obsidian', 'Obsidian', 'Glossy black glass with a faint view through the centre. A fine highlight follows the dark, raised edge.', {
+      bevelCurve: 2.9, refraction: 0.68, dispersion: 0.04, blur: 7, edgeBlur: 1.5, blurFalloff: 1.1,
+      tint: 'rgba(10,11,18,0.78)', saturation: 0.86, brightness: 0.78, contrast: 1.06,
+      specular: 0.48, shininess: 116, bounce: 0.16, fresnel: 0.48, rim: 0.32, rimWidth: 0.9, rimFocus: 0.84,
+      innerShadow: 0.06, relief: 0.26, vignette: 0.24,
     }),
-    P_('rose', 'Rose Glass', 'Rose Glass', 'Rose-tinted glass with a strong chromatic shift: a warm halo of colour toward the rim.', {
-      bevelCurve: 2.6, refraction: 1, ior: 1.55, dispersion: 0.5, blur: 2, edgeBlur: 1, blurFalloff: 1,
-      tint: 'rgba(255,120,150,0.14)', saturation: 1.2, brightness: 1.02, specular: 0.8, shininess: 80,
-      lightAngle: 125, bounce: 0.5, fresnel: 0.8, rim: 0.6, rimWidth: 1.1, innerShadow: 0, aberration: 6,
-      dome: 0.25,
+    P_('rose', 'Rose Glass', 'Rose Glass', 'A soft rose tint warms the centre. The gently domed glass separates colours into a fine halo toward the rim.', {
+      bevelCurve: 3, refraction: 0.86, ior: 1.52, dispersion: 0.18, blur: 2.5, edgeBlur: 0.5, blurFalloff: 1.05,
+      tint: 'rgba(255,151,176,0.18)', saturation: 1.03, brightness: 1, specular: 0.34, shininess: 68,
+      lightColor: '#fff1ef', bounce: 0.26, fresnel: 0.36, rim: 0.38, rimWidth: 1, rimFocus: 0.72,
+      innerShadow: 0.03, aberration: 2.6, dome: 0.12,
     }),
   ]);
   const PRESETS = Object.freeze(PRESET_LIST.reduce((o, p) => { o[p.id] = p; return o; }, {}));
@@ -261,6 +264,7 @@
     injectStyles: true,
     nonce: null,           // CSP nonce for the injected <style>
     powerPreference: 'high-performance',   // GPU hint for a new context: 'high-performance' | 'low-power' | 'default'
+    lightFollow: 0.85,     // 0..1: how much the key light turns with the pane's position on screen
     debug: false,
   };
 
@@ -275,8 +279,9 @@
     backdropScale: [0.1, 1],
     statsInterval: [100, 60000],
     powerPreference: ['high-performance', 'low-power', 'default'],
+    lightFollow: [0, 1],
   };
-  const PORTABLE_CONFIG = ['backend', 'compositor', 'renderScale', 'maxDpr'];
+  const PORTABLE_CONFIG = ['backend', 'compositor', 'renderScale', 'maxDpr', 'lightFollow'];
   const MAX_RESTARTS = 6;      // quick failures in a row before mode 'unsupported'
   const STABLE_MS = 5000;      // a backend that lived this long resets the failure count
 
@@ -549,6 +554,7 @@ uniform vec2 uAtlasSize;
 uniform sampler2D uTex;
 uniform vec4 uBackdrop;  // backdrop rect, CSS px (viewport)
 uniform vec4 uTexInfo;   // texW, texH, maxLod, 0
+uniform vec4 uViewport;  // viewport w, h, light follow strength, 0
 out vec2 vEl;
 ${V.map((n) => `flat out vec4 v${n};`).join('\n')}
 const vec3 W709 = vec3(0.2126, 0.7152, 0.0722);
@@ -558,25 +564,36 @@ void main() {
   vec2 ap = aAtlas.xy + aCorner * aAtlas.zw;
   vEl = aLocal.xy + aCorner * aAtlas.zw;
   ${V.map((n) => `v${n} = a${n};`).join(' ')}
-  // Adaptive tint: the mean lightness under the pane, once per vertex instead of once per pixel.
-  vLcol.w = 0.0;
+  // The key light turns with the pane's position on screen: a glass surface near the top of the
+  // page is lit from above, one at the bottom catches light from the side. The angle is mapped to
+  // this library's counter-clockwise light direction.
+  vec2 paneC = aRect.xy + aRect.zw * 0.5;
+  vec2 nrm = clamp(paneC / max(uViewport.xy, vec2(1.0)), 0.0, 1.0);
+  vBlur.w -= uViewport.z * ((nrm.y - 0.5) * 0.45 + (nrm.x - 0.5) * 0.22);
+  // The unused local origin now carries the light direction. Resolve the tint here, once
+  // per vertex. Four off-centre samples stop long toolbars reacting to a single bright spot.
+  vLocal.xy = vec2(cos(vBlur.w), -sin(vBlur.w));
   if (vXtra.y > 0.0) {
-    float texPerCss = uTexInfo.x / uBackdrop.z;
-    float lodAvg = clamp(log2(max(min(aRect.z, aRect.w) * texPerCss, 1.0)), 0.0, uTexInfo.z);
-    vLcol.w = dot(straight(textureLod(uTex, toUV(aRect.xy + aRect.zw * 0.5), lodAvg)), W709);
+    vec2 uv = toUV(paneC), d = 0.28 * aRect.zw / uBackdrop.zw;
+    float lod = clamp(log2(max(0.55 * min(aRect.z, aRect.w) * uTexInfo.x / uBackdrop.z, 1.0)), 0.0, uTexInfo.z);
+    vec4 avg = 2.0 * textureLod(uTex, uv, lod) + textureLod(uTex, uv + d, lod) + textureLod(uTex, uv - d, lod);
+    d.y = -d.y;
+    avg += textureLod(uTex, uv + d, lod) + textureLod(uTex, uv - d, lod);
+    float a = 1.0 / (1.0 + exp(-16.0 * (dot(straight(avg), W709) - 0.42)));
+    vTint.rgb = clamp(aTint.rgb + (mix(0.1, 0.94, a) - dot(aTint.rgb, W709)) * vXtra.y, 0.0, 1.0);
   }
   vec2 c = ap / uAtlasSize * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
 }`;
 
-  // vLocal: i0, j0, CW, CH (element px)   vRect: on-screen rect (CSS px)
+  // vLocal: light direction xy, CW, CH (element px)   vRect: on-screen rect (CSS px)
   // vShape: radius, thickness (element px), bevel exponent, zoom
   // vOptic: refraction, ior, dispersion, blur falloff
   // vBlur:  blur, edge blur (CSS px), shininess, light angle (rad)
   // vColor: saturation, brightness, contrast, hue (rad)
   // vLight: specular, fresnel, rim, rim width (CSS px)
   // vMisc:  inner shadow, bounce, opacity, edge glow
-  // vTint:  rgba            vLcol: light colour rgb, mean lightness under the pane (adaptive tint)
+  // vTint: resolved rgba    vLcol: light colour rgb
   // vXtra:  vibrancy, adaptive, edge line, rim focus
   // vDm:    chromatic shift, bulge, edge softening, bevel relief
   // vGr:    grain, grain size, ripples, ripple spacing    vPx: mosaic, iridescence, vignette, ripple direction
@@ -654,13 +671,15 @@ vec4 shade(vec2 q, vec3 tc) {
     float k = max(vShape.z, 1.0);
     float m = 1.0 - s;
     float mk1 = k > 1.001 ? pow(m, k - 1.0) : 1.0;
-    slope = min(mk1 * pow(max(1.0 - mk1 * m, 1e-4), 1.0 / k - 1.0), 10.0);
+    slope = min(mk1 * pow(max(1.0 - mk1 * m, 1e-4), 1.0 / k - 1.0), 4.0);
+    // The optical edge ends before the geometric one: the last 12% of the bevel settles flat.
+    slope *= 1.0 - smoothstep(0.88, 1.0, s);
 ${D(`    if (vDm.z > 0.001) {
       // Softened rim: the slope averaged over a stretch of the edge normal.
       float d = vDm.z * t * 0.5;
       float s1 = clamp(-sdBox(p + g * d, hs, rp) / t, 0.0, 1.0), s2 = clamp(-sdBox(p - g * d, hs, rp) / t, 0.0, 1.0);
       float m1 = 1.0 - s1, m2 = 1.0 - s2;
-      slope = (1.0 - vDm.z * 0.5) * slope + vDm.z * 0.25 * (min(mk1 * pow(max(1.0 - mk1 * m1, 1e-4), 1.0 / k - 1.0), 10.0) + min(mk1 * pow(max(1.0 - mk1 * m2, 1e-4), 1.0 / k - 1.0), 10.0));
+      slope = (1.0 - vDm.z * 0.5) * slope + vDm.z * 0.25 * (min(mk1 * pow(max(1.0 - mk1 * m1, 1e-4), 1.0 / k - 1.0), 4.0) + min(mk1 * pow(max(1.0 - mk1 * m2, 1e-4), 1.0 / k - 1.0), 4.0));
     }`)}
   }
   vec2 nb = g * slope;
@@ -702,7 +721,7 @@ ${D(`  if (vPx.x > 0.5) base = ctr + (floor((base - ctr) / vPx.x + 0.5) * vPx.x)
   // Snell refraction (+ per-channel IOR for dispersion); grain shifts the sampled point
   const vec3 I = vec3(0.0, 0.0, -1.0);
   vec3 Tg = refract(I, n, 1.0 / ior);
-  vec2 offG = Tg.xy / max(-Tg.z, 0.2) * depth;
+  vec2 offG = Tg.xy / max(-Tg.z, 0.22) * depth;
 ${D(`  if (vGr.x > 0.001) {
     vec2 np = p / vGr.y;
     offG += (vec2(vnoise(np), vnoise(np + vec2(37.2, 11.9))) - 0.5) * vGr.x * vGr.y;
@@ -715,8 +734,8 @@ ${D(`  vec2 ab = vDm.x > 0.01 ? rel * (vDm.x / max(vRect.z, vRect.w)) / cpp : ve
 `)}  if ((spread > 0.0005 && bendy > 0.0) ${D('|| vDm.x > 0.01')}) {
     vec3 Tr = refract(I, n, 1.0 / max(ior - spread, 1.0001));
     vec3 Tb = refract(I, n, 1.0 / (ior + spread));
-    vec2 offR = Tr.xy / max(-Tr.z, 0.2) * depth ${D('+ ab')};
-    vec2 offB = Tb.xy / max(-Tb.z, 0.2) * depth ${D('- ab')};
+    vec2 offR = Tr.xy / max(-Tr.z, 0.22) * depth ${D('+ ab')};
+    vec2 offB = Tb.xy / max(-Tb.z, 0.22) * depth ${D('- ab')};
     col.r = tap(toUV(base + offR * cpp), lod).r;
     col.b = tap(toUV(base + offB * cpp), lod).b;
   }
@@ -733,10 +752,16 @@ ${D(`  vec2 ab = vDm.x > 0.01 ? rel * (vDm.x / max(vRect.z, vRect.w)) / cpp : ve
   }
   col = (col - 0.5) * vColor.z + 0.5;
   col = clamp(col * vColor.y, 0.0, 1.0);
-  // Vibrancy: the backdrop keeps its own colour, the tint only sets the lightness.
+  // x^1.5 instead of pow(x, 1.55): visually the same falloff, one transcendental less per pixel.
+  float tintX = max(1.0 - s, 0.0);
+  float bevelFactor = tintX * sqrt(tintX);
+  float tintA = vTint.a * mix(0.55, 0.04, bevelFactor);
   vec3 chroma = col - vec3(dot(col, W709));
-  col = clamp(mix(col, tc, vTint.a) + chroma * (vTint.a * vXtra.x), 0.0, 1.0);
-  col *= 1.0 - vMisc.x * (1.0 - sb);
+  col = clamp(mix(col, tc, tintA) + chroma * (tintA * vXtra.x), 0.0, 1.0);
+  // Inner shadow is concentrated in a narrow lip a few pixels inside the edge, which is what
+  // gives the pane its tactile thickness, instead of washing out the whole bevel.
+  float lip = smoothstep(1.5, 4.5, e * cpp.x) * (1.0 - smoothstep(4.5, 10.0, e * cpp.x));
+  col *= 1.0 - vMisc.x * (0.35 * (1.0 - sb) + 0.65 * lip);
 ${D(`  if (vPx.z > 0.001) col *= 1.0 - vPx.z * smoothstep(0.25, 1.0, dot(p / hs, p / hs));
 `)}${D(`  if (vPx.y > 0.001 && slope > 0.0) {
     // Iridescence: the rim is tinted by a rainbow that turns with the direction of the slope.
@@ -747,10 +772,9 @@ ${D(`  if (vPx.z > 0.001) col *= 1.0 - vPx.z * smoothstep(0.25, 1.0, dot(p / hs,
   // Fresnel reflection of a blurred environment
   float f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
   float envLod = min(lod + 2.5, uTexInfo.z);
-  vec2 ld = vec2(cos(vBlur.w), -sin(vBlur.w));
-  const vec3 V = vec3(0.0, 0.0, 1.0);
-  vec3 H1 = normalize(normalize(vec3(ld, 0.6)) + V);
-  vec3 H2 = normalize(normalize(vec3(-ld, 0.6)) + V);
+  // Half vector for a unit key at fixed elevation (z = 0.6 before normalization).
+  vec3 H1 = vec3(vLocal.xy * 0.492699, 0.8702);
+  vec3 H2 = vec3(-H1.xy, H1.z);
   float shin = max(vBlur.z, 1.0);
   vec3 env;
   float F, sp;
@@ -758,7 +782,7 @@ ${D(`  if (vPx.z > 0.001) col *= 1.0 - vPx.z * smoothstep(0.25, 1.0, dot(p / hs,
     F = f0 + (1.0 - f0) * pow(1.0 - clamp(${yes('nL')}${no('n')}.z, 0.0, 1.0), 5.0);
     vec3 R = reflect(I, ${yes('nL')}${no('n')});
     vec2 envUv = toUV(base + R.xy * t * 2.0 * cpp);
-    env = straight(tap(envUv, envLod));
+    env = straight(textureLod(uTex, envUv, envLod));
     sp = pow(max(dot(${yes('nL')}${no('n')}, H1), 0.0), shin) + vMisc.y * pow(max(dot(${yes('nL')}${no('n')}, H2), 0.0), shin);
   } else {
     // Flat interior: n is (0,0,1), the reflection goes straight back, same maths without the work.
@@ -788,33 +812,27 @@ void main() {
   if (alpha <= 0.0) { outColor = vec4(0.0); return; }
   vec2 cpp = vRect.zw / size;
 
-  // Tint. Adaptive: its lightness follows the mean lightness under the pane (logistic around 0.5),
-  // read in the vertex stage.
   vec3 tc = vTint.rgb;
-  if (vXtra.y > 0.0) {
-    float a = 1.0 / (1.0 + exp(-16.0 * (vLcol.w - 0.42)));
-    tc = clamp(tc + (mix(0.1, 0.94, a) - dot(tc, W709)) * vXtra.y, 0.0, 1.0);
-  }
-
   float lineW = max(1.0, 1.0 / cpp.x);
   float inset = lineW * step(0.001, vXtra.z);
   float rimW = max(1.0, vLight.w / cpp.x);
-  // The bevel turns steeply within the last pixels, so the edge band averages four rotated-grid
-  // samples (those inside the glass): the bright Fresnel edge weighs the same at every phase.
+  // Only the normal changes rapidly across the lip. Integrate along it with a two-point
+  // Gauss rule, clipping the span to the covered part of the pixel. Average premultiplied
+  // samples so a transparent texel cannot contribute colour to its opaque neighbour.
   vec4 sh;
-  if (u < max(inset + rimW, 2.0) + 1.0) {
-    vec4 acc = vec4(0.0);
-    float w = 0.0;
-    vec2 o = vec2(0.125, 0.375);
-    for (int i = 0; i < 4; i++) {
-      if (sdBox(p + o, hs, r) < 0.0) { acc += shade(vEl + o, tc); w += 1.0; }
-      o = vec2(-o.y, o.x);
-    }
-    sh = w > 0.0 ? acc / w : shade(vEl, tc);
+  if (u < 2.0 && vShape.y > 0.0) {
+    float lo = max(-0.5, -u);
+    float mid = (lo + 0.5) * 0.5, halfStep = (0.5 - lo) * 0.288675;
+    vec4 a = shade(vEl - gE * (mid - halfStep), tc);
+    float wa = gAlpha;
+    vec4 b = shade(vEl - gE * (mid + halfStep), tc);
+    float total = wa + gAlpha;
+    sh = (a * wa + b * gAlpha) / max(total, 1e-4);
+    alpha *= 0.5 * total;
   } else {
     sh = shade(vEl, tc);
+    alpha *= gAlpha;
   }
-  alpha *= gAlpha;   // set by the last shade(): the backdrop's alpha under this pixel
   vec3 col = sh.rgb;
 
   // Lines along the edge use the same pixel coverage: the share of the glass part of this pixel they
@@ -824,11 +842,12 @@ void main() {
   // Edge line: a darker contour on the very edge; the rim light sits just inside it.
   col *= 1.0 - vXtra.z * 0.25 * (pixCdf(lineW - u, hw) - c0) * inv;
   float rim = 0.45 * (pixCdf(inset + rimW - u, hw) - pixCdf(inset - u, hw)) * inv;
-  vec2 ld = vec2(cos(vBlur.w), -sin(vBlur.w));
-  float facing = dot(gE, ld);
-  float rimL = rim * ((1.0 - vXtra.w) + vXtra.w * max(max(facing, 0.0), max(-facing, 0.0) * vMisc.y * 1.25));
+  float facing = dot(gE, vLocal.xy);
+  // Keep a fine contour between the two stronger, opposing glints.
+  float lobe = facing * facing * (facing >= 0.0 ? 1.0 : vMisc.y);
+  float rimL = rim * mix(1.0, lobe * (0.65 + 0.65 * lobe), vXtra.w);
   // The rim reflects its surroundings, so it picks up some of the backdrop colour.
-  vec3 rimC = vLcol.rgb * mix(vec3(1.0), col / max(max(col.r, max(col.g, col.b)), 0.08), 0.5);
+  vec3 rimC = vLcol.rgb * mix(vec3(1.0), col / max(max(col.r, max(col.g, col.b)), 0.08), 0.22);
   // Edge glow: a soft light band (about 4 CSS px) just inside the contour, screen-blended.
   float gq = 1.0 - clamp((u - inset) * cpp.x / 4.0, 0.0, 1.0);
   float glow = (1.0 - pixCdf(inset - u, hw)) * inv;
@@ -839,7 +858,9 @@ ${D(`  // Bevel relief: across the band a light line on the side that faces the 
     float hl = vDm.w * facing * (1.0 - tb) * tb * 2.0;
     col = hl > 0.0 ? col + vLcol.rgb * hl * (1.0 - col) : col * (1.0 + hl);
   }
-`)}  col = min(col + vLcol.rgb * (vLight.x * sh.a * 0.9) + rimC * (vLight.z * rimL), vec3(1.0));
+`)}  // Screen blend leaves colour in bright highlights instead of clipping to white.
+  vec3 light = vLcol.rgb * (vLight.x * sh.a * 0.9) + rimC * (vLight.z * rimL);
+  col += (1.0 - col) * min(light, vec3(1.0));
   outColor = vec4(col * alpha, alpha);
 }`;
   const PANE_FS = { plain: paneFS(no), full: paneFS(yes) };
@@ -856,10 +877,11 @@ void main() {
   const DOWN_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uSrc;
+uniform vec2 uStep;
 in vec2 vUv;
 out vec4 o;
 void main() {
-  vec2 ts = 1.0 / vec2(textureSize(uSrc, 0));
+  vec2 ts = uStep;
   vec4 c = texture(uSrc, vUv) * 4.0;
   c += texture(uSrc, vUv + vec2(-ts.x, -ts.y));
   c += texture(uSrc, vUv + vec2( ts.x, -ts.y));
@@ -873,7 +895,7 @@ void main() {
   /* ------------------------------------------------------------------ */
 
   const paneWGSL = (D) => `
-struct U { atlas: vec4f, backdrop: vec4f, texInfo: vec4f };
+struct U { atlas: vec4f, backdrop: vec4f, texInfo: vec4f, viewport: vec4f };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var tex: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -900,12 +922,23 @@ fn straight(p: vec4f) -> vec3f { return p.rgb / max(p.a, 1e-4); }
   let c = ap / u.atlas.xy * 2.0 - 1.0;
   o.pos = vec4f(c.x, -c.y, 0.0, 1.0);
   ${V.map((n) => `o.f${n} = i.f${n};`).join(' ')}
-  // Adaptive tint: the mean lightness under the pane, once per vertex instead of once per pixel.
-  o.fLcol.w = 0.0;
+  // The key light turns with the pane's position on screen (see the GLSL vertex shader).
+  let paneC = i.fRect.xy + i.fRect.zw * 0.5;
+  let nrm = clamp(paneC / max(u.viewport.xy, vec2f(1.0)), vec2f(0.0), vec2f(1.0));
+  o.fBlur.w -= u.viewport.z * ((nrm.y - 0.5) * 0.45 + (nrm.x - 0.5) * 0.22);
+  // Same five-point, alpha-weighted tint as WebGL2.
+  o.fLocal.x = cos(o.fBlur.w);
+  o.fLocal.y = -sin(o.fBlur.w);
   if (o.fXtra.y > 0.0) {
-    let texPerCss = u.texInfo.x / u.backdrop.z;
-    let lodAvg = clamp(log2(max(min(i.fRect.z, i.fRect.w) * texPerCss, 1.0)), 0.0, u.texInfo.z);
-    o.fLcol.w = dot(straight(textureSampleLevel(tex, samp, toUV(i.fRect.xy + i.fRect.zw * 0.5), lodAvg)), W709);
+    let uv = toUV(paneC);
+    var d = 0.28 * i.fRect.zw / u.backdrop.zw;
+    let lod = clamp(log2(max(0.55 * min(i.fRect.z, i.fRect.w) * u.texInfo.x / u.backdrop.z, 1.0)), 0.0, u.texInfo.z);
+    var avg = 2.0 * textureSampleLevel(tex, samp, uv, lod) + textureSampleLevel(tex, samp, uv + d, lod) + textureSampleLevel(tex, samp, uv - d, lod);
+    d.y = -d.y;
+    avg += textureSampleLevel(tex, samp, uv + d, lod) + textureSampleLevel(tex, samp, uv - d, lod);
+    let a = 1.0 / (1.0 + exp(-16.0 * (dot(straight(avg), W709) - 0.42)));
+    let delta = (mix(0.1, 0.94, a) - dot(i.fTint.rgb, W709)) * o.fXtra.y;
+    o.fTint = vec4f(clamp(i.fTint.rgb + vec3f(delta), vec3f(0.0), vec3f(1.0)), i.fTint.a);
   }
   return o;
 }
@@ -965,13 +998,15 @@ fn shade(v: VOut, q: vec2f, tc: vec3f) -> vec4f {
     let m = 1.0 - s;
     var mk1 = 1.0;
     if (k > 1.001) { mk1 = pow(m, k - 1.0); }
-    slope = min(mk1 * pow(max(1.0 - mk1 * m, 1e-4), 1.0 / k - 1.0), 10.0);
+    slope = min(mk1 * pow(max(1.0 - mk1 * m, 1e-4), 1.0 / k - 1.0), 4.0);
+    // The optical edge ends before the geometric one (see the GLSL shader).
+    slope *= 1.0 - smoothstep(0.88, 1.0, s);
 ${D(`    if (v.fDm.z > 0.001) {
       // Softened rim: the slope averaged over a stretch of the edge normal.
       let d = v.fDm.z * t * 0.5;
       let m1 = 1.0 - clamp(-sdBox(p + g * d, hs, rp) / t, 0.0, 1.0);
       let m2 = 1.0 - clamp(-sdBox(p - g * d, hs, rp) / t, 0.0, 1.0);
-      slope = (1.0 - v.fDm.z * 0.5) * slope + v.fDm.z * 0.25 * (min(mk1 * pow(max(1.0 - mk1 * m1, 1e-4), 1.0 / k - 1.0), 10.0) + min(mk1 * pow(max(1.0 - mk1 * m2, 1e-4), 1.0 / k - 1.0), 10.0));
+      slope = (1.0 - v.fDm.z * 0.5) * slope + v.fDm.z * 0.25 * (min(mk1 * pow(max(1.0 - mk1 * m1, 1e-4), 1.0 / k - 1.0), 4.0) + min(mk1 * pow(max(1.0 - mk1 * m2, 1e-4), 1.0 / k - 1.0), 4.0));
     }`)}
   }
   var nb = g * slope;
@@ -1007,7 +1042,7 @@ ${D(`  if (v.fPx.x > 0.5) { base = ctr + (floor((base - ctr) / v.fPx.x + 0.5) * 
   let lod = clamp(log2(max(blurCss * texPerCss, 1.0)), 0.0, u.texInfo.z);
   let I = vec3f(0.0, 0.0, -1.0);
   let Tg = refract(I, n, 1.0 / ior);
-  var offG = Tg.xy / max(-Tg.z, 0.2) * depth;
+  var offG = Tg.xy / max(-Tg.z, 0.22) * depth;
 ${D(`  if (v.fGr.x > 0.001) {
     let np = p / v.fGr.y;
     offG = offG + (vec2f(vnoise(np), vnoise(np + vec2f(37.2, 11.9))) - vec2f(0.5)) * (v.fGr.x * v.fGr.y);
@@ -1021,8 +1056,8 @@ ${D(`  var ab = vec2f(0.0);
 `)}  if ((spread > 0.0005 && bendy > 0.0) ${D('|| v.fDm.x > 0.01')}) {
     let Tr = refract(I, n, 1.0 / max(ior - spread, 1.0001));
     let Tb = refract(I, n, 1.0 / (ior + spread));
-    let offR = Tr.xy / max(-Tr.z, 0.2) * depth ${D('+ ab')};
-    let offB = Tb.xy / max(-Tb.z, 0.2) * depth ${D('- ab')};
+    let offR = Tr.xy / max(-Tr.z, 0.22) * depth ${D('+ ab')};
+    let offB = Tb.xy / max(-Tb.z, 0.22) * depth ${D('- ab')};
     col = vec3f(tap(toUV(base + offR * cpp), lod).r, tG.g, tap(toUV(base + offB * cpp), lod).b);
   }
   gAlpha = tG.a;
@@ -1037,9 +1072,15 @@ ${D(`  var ab = vec2f(0.0);
   }
   col = (col - 0.5) * v.fColor.z + 0.5;
   col = clamp(col * v.fColor.y, vec3f(0.0), vec3f(1.0));
+  // x^1.5 instead of pow(x, 1.55), see the GLSL shader.
+  let tintX = max(1.0 - s, 0.0);
+  let bevelFactor = tintX * sqrt(tintX);
+  let tintA = v.fTint.a * mix(0.55, 0.04, bevelFactor);
   let chroma = col - vec3f(dot(col, W709));
-  col = clamp(mix(col, tc, v.fTint.a) + chroma * (v.fTint.a * v.fXtra.x), vec3f(0.0), vec3f(1.0));
-  col = col * (1.0 - v.fMisc.x * (1.0 - sb));
+  col = clamp(mix(col, tc, tintA) + chroma * (tintA * v.fXtra.x), vec3f(0.0), vec3f(1.0));
+  // Narrow dark lip just inside the edge, for tactile thickness (see the GLSL shader).
+  let lip = smoothstep(1.5, 4.5, e * cpp.x) * (1.0 - smoothstep(4.5, 10.0, e * cpp.x));
+  col = col * (1.0 - v.fMisc.x * (0.35 * (1.0 - sb) + 0.65 * lip));
 ${D(`  if (v.fPx.z > 0.001) { col = col * (1.0 - v.fPx.z * smoothstep(0.25, 1.0, dot(p / hs, p / hs))); }
 `)}${D(`  if (v.fPx.y > 0.001 && slope > 0.0) {
     // Iridescence: the rim is tinted by a rainbow that turns with the direction of the slope.
@@ -1048,10 +1089,8 @@ ${D(`  if (v.fPx.z > 0.001) { col = col * (1.0 - v.fPx.z * smoothstep(0.25, 1.0,
   }`)}
   let f0 = pow((ior - 1.0) / (ior + 1.0), 2.0);
   let envLod = min(lod + 2.5, u.texInfo.z);
-  let ld = vec2f(cos(v.fBlur.w), -sin(v.fBlur.w));
-  let Vw = vec3f(0.0, 0.0, 1.0);
-  let H1 = normalize(normalize(vec3f(ld, 0.6)) + Vw);
-  let H2 = normalize(normalize(vec3f(-ld, 0.6)) + Vw);
+  let H1 = vec3f(v.fLocal.xy * 0.492699, 0.8702);
+  let H2 = vec3f(-H1.xy, H1.z);
   let shin = max(v.fBlur.z, 1.0);
   var env: vec3f;
   var F: f32;
@@ -1059,7 +1098,7 @@ ${D(`  if (v.fPx.z > 0.001) { col = col * (1.0 - v.fPx.z * smoothstep(0.25, 1.0,
   if (bendy > 0.0) {
     F = f0 + (1.0 - f0) * pow(1.0 - clamp(${yes('nL')}${no('n')}.z, 0.0, 1.0), 5.0);
     let R = reflect(I, ${yes('nL')}${no('n')});
-    env = straight(tap(toUV(base + R.xy * t * 2.0 * cpp), envLod));
+    env = straight(textureSampleLevel(tex, samp, toUV(base + R.xy * t * 2.0 * cpp), envLod));
     sp = pow(max(dot(${yes('nL')}${no('n')}, H1), 0.0), shin) + v.fMisc.y * pow(max(dot(${yes('nL')}${no('n')}, H2), 0.0), shin);
   } else {
     // Flat interior: n is (0,0,1), the reflection goes straight back, same maths without the work.
@@ -1086,37 +1125,35 @@ ${D(`  if (v.fPx.z > 0.001) { col = col * (1.0 - v.fPx.z * smoothstep(0.25, 1.0,
   var alpha = cov * v.fMisc.z;
   if (alpha <= 0.0) { return vec4f(0.0); }
   let cpp = v.fRect.zw / size;
-  var tc = v.fTint.rgb;
-  if (v.fXtra.y > 0.0) {
-    let a = 1.0 / (1.0 + exp(-16.0 * (v.fLcol.w - 0.42)));
-    tc = clamp(tc + (mix(0.1, 0.94, a) - dot(tc, W709)) * v.fXtra.y, vec3f(0.0), vec3f(1.0));
-  }
+  let tc = v.fTint.rgb;
   let lineW = max(1.0, 1.0 / cpp.x);
   let inset = lineW * step(0.001, v.fXtra.z);
   let rimW = max(1.0, v.fLight.w / cpp.x);
+  // Two samples across the covered span along the edge normal (see GLSL).
   var sh: vec4f;
-  if (ui < max(inset + rimW, 2.0) + 1.0) {
-    var acc = vec4f(0.0);
-    var w = 0.0;
-    var o = vec2f(0.125, 0.375);
-    for (var i = 0; i < 4; i++) {
-      if (sdBox(p + o, hs, r) < 0.0) { acc += shade(v, v.el + o, tc); w += 1.0; }
-      o = vec2f(-o.y, o.x);
-    }
-    if (w > 0.0) { sh = acc / w; } else { sh = shade(v, v.el, tc); }
+  if (ui < 2.0 && v.fShape.y > 0.0) {
+    let lo = max(-0.5, -ui);
+    let mid = (lo + 0.5) * 0.5;
+    let halfStep = (0.5 - lo) * 0.288675;
+    let a = shade(v, v.el - gE * (mid - halfStep), tc);
+    let wa = gAlpha;
+    let b = shade(v, v.el - gE * (mid + halfStep), tc);
+    let total = wa + gAlpha;
+    sh = (a * wa + b * gAlpha) / max(total, 1e-4);
+    alpha *= 0.5 * total;
   } else {
     sh = shade(v, v.el, tc);
+    alpha *= gAlpha;
   }
-  alpha = alpha * gAlpha;   // set by the last shade(): the backdrop's alpha under this pixel
   var col = sh.rgb;
   let c0 = pixCdf(-ui, hw);
   let inv = 1.0 / max(cov, 1e-3);
   col = col * (1.0 - v.fXtra.z * 0.25 * (pixCdf(lineW - ui, hw) - c0) * inv);
   let rim = 0.45 * (pixCdf(inset + rimW - ui, hw) - pixCdf(inset - ui, hw)) * inv;
-  let ld = vec2f(cos(v.fBlur.w), -sin(v.fBlur.w));
-  let facing = dot(gE, ld);
-  let rimL = rim * ((1.0 - v.fXtra.w) + v.fXtra.w * max(max(facing, 0.0), max(-facing, 0.0) * v.fMisc.y * 1.25));
-  let rimC = v.fLcol.rgb * mix(vec3f(1.0), col / max(max(col.r, max(col.g, col.b)), 0.08), 0.5);
+  let facing = dot(gE, v.fLocal.xy);
+  let lobe = facing * facing * select(v.fMisc.y, 1.0, facing >= 0.0);
+  let rimL = rim * mix(1.0, lobe * (0.65 + 0.65 * lobe), v.fXtra.w);
+  let rimC = v.fLcol.rgb * mix(vec3f(1.0), col / max(max(col.r, max(col.g, col.b)), 0.08), 0.22);
   let gq = 1.0 - clamp((ui - inset) * cpp.x / 4.0, 0.0, 1.0);
   let glow = (1.0 - pixCdf(inset - ui, hw)) * inv;
   col = col + (v.fLcol.rgb - col) * clamp(v.fMisc.w * 0.32 * gq * gq * glow, 0.0, 1.0);
@@ -1126,7 +1163,8 @@ ${D(`  // Bevel relief: see the GLSL version.
     let hl = v.fDm.w * facing * (1.0 - tb) * tb * 2.0;
     col = select(col * (1.0 + hl), col + v.fLcol.rgb * hl * (1.0 - col), hl > 0.0);
   }
-`)}  col = min(col + v.fLcol.rgb * (v.fLight.x * sh.a * 0.9) + rimC * (v.fLight.z * rimL), vec3f(1.0));
+`)}  let light = v.fLcol.rgb * (v.fLight.x * sh.a * 0.9) + rimC * (v.fLight.z * rimL);
+  col += (vec3f(1.0) - col) * min(light, vec3f(1.0));
   return vec4f(col * alpha, alpha);
 }`;
   const PANE_WGSL = { plain: paneWGSL(no), full: paneWGSL(yes) };
@@ -1209,6 +1247,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       this.down = program(gl, DOWN_VS, DOWN_FS);
       this.paneProgram('plain');
       this.uDownSrc = gl.getUniformLocation(this.down, 'uSrc');
+      this.uDownStep = gl.getUniformLocation(this.down, 'uStep');
 
       this.vao = gl.createVertexArray();
       gl.bindVertexArray(this.vao);
@@ -1247,6 +1286,7 @@ ${D(`  // Bevel relief: see the GLSL version.
           tex: gl.getUniformLocation(prog, 'uTex'),
           backdrop: gl.getUniformLocation(prog, 'uBackdrop'),
           texInfo: gl.getUniformLocation(prog, 'uTexInfo'),
+          viewport: gl.getUniformLocation(prog, 'uViewport'),
         },
       };
       return this.pane[kind];
@@ -1313,6 +1353,8 @@ ${D(`  // Bevel relief: see the GLSL version.
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, i - 1);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, i);
         gl.viewport(0, 0, Math.max(1, this.texW >> i), Math.max(1, this.texH >> i));
+        // Some ANGLE drivers report the original texture size even with a different base level.
+        gl.uniform2f(this.uDownStep, 1 / Math.max(1, this.texW >> (i - 1)), 1 / Math.max(1, this.texH >> (i - 1)));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
@@ -1352,6 +1394,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       gl.uniform2f(uP.atlas, aw, ah);
       gl.uniform4f(uP.backdrop, u.bx, u.by, u.bw, u.bh);
       gl.uniform4f(uP.texInfo, this.texW, this.texH, this.levels - 1, 0);
+      gl.uniform4f(uP.viewport, u.vw, u.vh, CONFIG.lightFollow, 0);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);   // one draw call for all panes
       gl.bindVertexArray(null);
       this.drawCalls += 1;
@@ -1430,8 +1473,8 @@ ${D(`  // Bevel relief: see the GLSL version.
       });
       this.quad = device.createBuffer({ size: 32, usage: U.VERTEX | U.COPY_DST });
       device.queue.writeBuffer(this.quad, 0, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
-      this.ubo = device.createBuffer({ size: 48, usage: U.UNIFORM | U.COPY_DST });
-      this.uData = new Float32Array(12);
+      this.ubo = device.createBuffer({ size: 64, usage: U.UNIFORM | U.COPY_DST });
+      this.uData = new Float32Array(16);
       this.inst = null; this.instSize = 0;
       this.tex = null; this.texW = 0; this.texH = 0; this.levels = 1;
       this.placeholder();
@@ -1546,6 +1589,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       D[0] = aw; D[1] = ah; D[2] = 0; D[3] = 0;
       D[4] = u.bx; D[5] = u.by; D[6] = u.bw; D[7] = u.bh;
       D[8] = this.texW; D[9] = this.texH; D[10] = this.levels - 1; D[11] = 0;
+      D[12] = u.vw; D[13] = u.vh; D[14] = CONFIG.lightFollow; D[15] = 0;
       device.queue.writeBuffer(this.ubo, 0, D);
       const enc = device.createCommandEncoder();
       const pass = enc.beginRenderPass({
@@ -1599,6 +1643,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       this.webgpuBroken = false;
       this.atlasW = 0; this.atlasH = 0; this.shrink = 0;
       this.data = new Float32Array(FLOATS * 32);
+      this.backdropKey = 0;
       this.stage = null;
       this.autoComp = IS_GECKO ? 'staging' : 'direct';
       this.compProbe = { n: 0, ema: 0 };
@@ -1726,6 +1771,7 @@ ${D(`  // Bevel relief: see the GLSL version.
           (e) => {
             if (settled) return;
             settled = true; clearTimeout(timer);
+            if (CONFIG.debug) console.warn('[RefractGL] WebGPU init failed:', e && e.message ? e.message : e);
             next(k + 1, e);
           }
         );
@@ -1987,16 +2033,21 @@ ${D(`  // Bevel relief: see the GLSL version.
         bd.version++;
       }
       const br = this._backdropRect(vw, vh);
-      const bdKey = bd.version + ':' + br.x.toFixed(2) + ',' + br.y.toFixed(2) + ',' + br.w.toFixed(1) + ',' + br.h.toFixed(1);
+      // One revision for the shared mapping. Offscreen panes retain their own last revision.
+      const bx = Math.round(br.x * 100), by = Math.round(br.y * 100);
+      const bw = Math.round(br.w * 10), bh = Math.round(br.h * 10);
+      if (this.bdVersion !== bd.version || this.bx !== bx || this.by !== by || this.bw !== bw || this.bh !== bh ||
+          this.vw !== vw || this.vh !== vh) {
+        this.bdVersion = bd.version;
+        this.bx = bx; this.by = by; this.bw = bw; this.bh = bh; this.vw = vw; this.vh = vh;
+        this.backdropKey++;
+      }
 
       // 2. Collect visible panes whose input changed.
       const list = [];
       for (const inst of this.instances) {
-        const st = inst._measure(vw, vh, fbS, be.maxSize);
+        const st = inst._measure(vw, vh, fbS, be.maxSize, this.backdropKey);
         if (!st) continue;
-        const key = st.key + '|' + bdKey;
-        if (!inst._dirty && key === inst._key) continue;
-        inst._key = key;
         inst._dirty = false;
         list.push(inst);
       }
@@ -2031,7 +2082,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       const D = this.data;
       let count = 0;
       for (const inst of placed) inst._write(D, count++ * FLOATS);
-      be.render(D, count, this.atlasW, this.atlasH, { bx: br.x, by: br.y, bw: br.w, bh: br.h }, placed.some((i) => i._distort));
+      be.render(D, count, this.atlasW, this.atlasH, { bx: br.x, by: br.y, bw: br.w, bh: br.h, vw, vh }, placed.some((i) => i._distort));
 
       // 5. Distribute: copy each pane 1:1 into its element's layer canvas.
       this._distribute(be, placed, usedW, usedH);
@@ -2146,8 +2197,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       el.insertBefore(c, el.firstChild);
       this.canvas = c;
       this.ctx = c.getContext('2d');
-      this._st = { key: '' };
-      this._key = '';
+      this._st = { rect: null };
       this._dirty = true;
       this._sizeDirty = true;
       this._version = 0;
@@ -2171,7 +2221,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       this.ctx = null;
     }
 
-    /** 'gpu' | 'pending' | 'unsupported' | 'idle' — shared by all instances. */
+    /** 'gpu' | 'pending' | 'unsupported' | 'idle' вЂ” shared by all instances. */
     get mode() { return engine.mode; }
     get element() { return this.el; }
 
@@ -2249,12 +2299,12 @@ ${D(`  // Bevel relief: see the GLSL version.
       return v;
     }
 
-    _measure(vw, vh, fbS, limit) {
+    _measure(vw, vh, fbS, limit, backdropKey) {
       const el = this.el;
       if (!el.isConnected) return null;
       if (!(this.opts.opacity > 0)) {
         // Fully transparent: skip the pane and clear what it last showed.
-        if (this._key) { this.ctx.clearRect(0, 0, this._cw, this._ch); this._key = ''; }
+        if (this._st.rect) { this.ctx.clearRect(0, 0, this._cw, this._ch); this._st.rect = null; }
         this._vel = null;   // no position to track: start afresh when it shows again
         return null;
       }
@@ -2285,9 +2335,14 @@ ${D(`  // Bevel relief: see the GLSL version.
       const w = i1 - i0, h = j1 - j0;
       if (w < 1 || h < 1) return null;
       const s = this._st;
+      // Compare numeric geometry before allocating any per-frame strings or touching the atlas.
+      const x = Math.round(r.left * 100), y = Math.round(r.top * 100);
+      const rw = Math.round(r.width * 100), rh = Math.round(r.height * 100);
+      if (!this._dirty && s.rect && s.version === this._version && s.backdropKey === backdropKey &&
+          s.x === x && s.y === y && s.rw === rw && s.rh === rh && s.i0 === i0 && s.j0 === j0 && s.w === w && s.h === h) return null;
+      s.version = this._version; s.backdropKey = backdropKey;
+      s.x = x; s.y = y; s.rw = rw; s.rh = rh;
       s.rect = r; s.i0 = i0; s.j0 = j0; s.w = w; s.h = h;
-      s.key = r.left.toFixed(2) + ',' + r.top.toFixed(2) + ',' + r.width.toFixed(2) + ',' + r.height.toFixed(2) +
-        ',' + i0 + ',' + j0 + ',' + w + ',' + h + ',' + this._version;
       return s;
     }
 
@@ -2518,7 +2573,7 @@ ${D(`  // Bevel relief: see the GLSL version.
       const bd = engine.bd;
       bd.cs = null;
       const ok = rect && [rect.x, rect.y, rect.width, rect.height].every((n) => typeof n === 'number' && isFinite(n));
-      if (!ok || (bd.dirty && !bd.dirtyRect)) { bd.dirtyRect = null; bd.dirty = true; return; }
+      if (!ok || (bd.dirty && !bd.dirtyRect)) { bd.dirtyRect = null; bd.dirty = true; engine.schedule(); return; }
       if (!bd.dirty) bd.dirtyRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
       else {
         const a = bd.dirtyRect, x0 = Math.min(a.x, rect.x), y0 = Math.min(a.y, rect.y);

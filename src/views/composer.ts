@@ -210,7 +210,10 @@ export function createComposer(): Composer {
     const voice = store.get().voice;
     const state = voice.state;
     mic.dataset.state = state;
-    mic.setAttribute("aria-label", MIC_LABEL[state]);
+    mic.setAttribute(
+      "aria-label",
+      state === "listening" && voice.toggle ? "Выключить постоянное прослушивание" : MIC_LABEL[state],
+    );
     hud.dataset.state = state;
     hud.hidden = state === "idle";
     switch (state) {
@@ -219,8 +222,8 @@ export function createComposer(): Composer {
         break;
       case "listening":
         setIcon(hudIcon, "mic");
-        hudText.textContent = voice.partial.trim() || "Слушаю…";
-        hudAction.textContent = "Отмена";
+        hudText.textContent = voice.partial.trim() || (voice.toggle ? "Слушаю постоянно…" : "Слушаю…");
+        hudAction.textContent = voice.toggle ? "Выключить" : "Отмена";
         hudRun = () => call("voice_cancel").catch(toastError);
         break;
       case "thinking":
@@ -239,6 +242,7 @@ export function createComposer(): Composer {
   };
 
   store.watch((state) => state.voice.state, renderHud);
+  store.watch((state) => state.voice.toggle, renderHud);
   store.watch(
     (state) => (state.voice.state === "listening" ? state.voice.partial : ""),
     (partial) => {

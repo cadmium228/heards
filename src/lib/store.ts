@@ -14,7 +14,7 @@ import type {
   WordTiming,
 } from "./types";
 
-export type SettingsSection = "model" | "speech" | "tts" | "voice" | "agent" | "appearance";
+export type SettingsSection = "model" | "speech" | "tts" | "voice" | "search" | "appearance";
 
 export interface SpokenSegment {
   index: number;
@@ -33,6 +33,8 @@ export interface VoiceUi {
   state: VoiceState;
   /** Запись начата кнопкой, а не по wake word. */
   manual: boolean;
+  /** Включено постоянное прослушивание (режим горячей клавиши «Нажать»). */
+  toggle: boolean;
   level: number;
   partial: string;
   segment: SpokenSegment | null;
@@ -75,7 +77,7 @@ interface Subscription {
   last: unknown;
 }
 
-const initialVoice = (): VoiceUi => ({ state: "idle", manual: false, level: 0, partial: "", segment: null, probing: false, score: 0, micTesting: false });
+const initialVoice = (): VoiceUi => ({ state: "idle", manual: false, toggle: false, level: 0, partial: "", segment: null, probing: false, score: 0, micTesting: false });
 
 const initialState = (): AppState => ({
   ready: false,
@@ -300,7 +302,7 @@ export function applyStatus(status: Status): void {
   }
 }
 
-/** Шаги агента в сообщении: список заменяется целиком, как его прислал бэкенд. */
+/** Шаги поиска в интернете в сообщении: список заменяется целиком, как его прислал бэкенд. */
 export function applyTools(chatId: string, messageId: string, tools: ToolTrace[]): void {
   const seed = (): Chat | null => {
     const stub = stubChat(chatId);

@@ -130,6 +130,7 @@ pub(crate) async fn drain_queue(
     }
     if !cancel.is_cancelled() {
         state.mark_speaking(false);
+        state.voice.sync_state(crate::voice::VoiceState::Idle);
         notifier.emit("voice/state", json!({ "state": "idle" }));
     }
 }
@@ -181,6 +182,7 @@ async fn synthesize_phrase(
                 // Отменённый конвейер договоривает сеть молча и состояние не меняет.
                 if !cancel.is_cancelled() && !state.speaking() {
                     state.mark_speaking(true);
+                    state.voice.sync_state(crate::voice::VoiceState::Speaking);
                     state
                         .notifier
                         .emit("voice/state", json!({ "state": "speaking" }));

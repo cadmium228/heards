@@ -435,8 +435,8 @@ export function segmented(options: { label: string; value: string; options: Opti
       ),
     ),
   );
-  const root = h("div", { class: "field-group" }, h("span", { class: "field-label", text: options.label }), group);
   const hint = hintLine("");
+  const root = h("div", { class: "field-group" }, h("span", { class: "field-label", text: options.label }), group, hint);
   return {
     root,
     input: group.querySelector("input") as HTMLInputElement,
